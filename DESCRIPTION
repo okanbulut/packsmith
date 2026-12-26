@@ -21,6 +21,7 @@ Imports:
     rcmdcheck,
     roxygen2,
     RSQLite,
+    stats,
     testthat (>= 3.0.0),
     tools,
     utils,

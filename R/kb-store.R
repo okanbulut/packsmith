@@ -7,7 +7,7 @@ kb_path <- function() packsmith_dir("kb.sqlite")
 kb_schema <- c(
   "CREATE TABLE packages (name TEXT PRIMARY KEY, version TEXT, title TEXT,
      description TEXT, license TEXT, url TEXT, psychometric INTEGER, source TEXT)",
-  "CREATE TABLE functions (id TEXT PRIMARY KEY, package TEXT, name TEXT,
+  "CREATE TABLE functions (id TEXT PRIMARY KEY, package TEXT, name TEXT, callable TEXT,
      title TEXT, description TEXT, usage TEXT, arguments TEXT, value TEXT,
      examples TEXT, url TEXT)",
   "CREATE TABLE methods (name TEXT PRIMARY KEY, area TEXT, synonyms TEXT)",
