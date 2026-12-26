@@ -100,7 +100,7 @@ What these tests taught us:
   without the keys and passwords in your environment or `.Renviron`.
 - These steps catch accidents and obvious problems. **They are not a security
   sandbox**: code written to get around them could.
-- Deleting a package you kept always asks first.
+- Deleting a package you kept asks first, unless you set `ask = FALSE`.
 - packsmith has been run on Linux only, not yet on Windows or macOS.
 
 ## The knowledge base

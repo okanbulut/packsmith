@@ -1,0 +1,68 @@
+# Decisions made while building packsmith
+
+Each line gives the decision, the reason, and what it costs if it is wrong.
+
+- Pre-flight: T7->T8 evidence labels stored in .packsmith marker written by T6. marker is JSON (name,title,status,evidence,created) — T6 says only 'marker file', T8 needs status/evidence/created — low cost if wrong
+- Task 1: author left as 'packsmith authors' placeholder — the user's name was never given to me directly — they fill it in
+- Task 2: functions gets an extra column 'callable' (names a page documents that appear as calls in its usage) — help topics are not the same as functions (one page can cover several, or a dataset), and kb_has must answer for functions — small schema addition
+- Task 2: broad phrases (factor analysis, SEM, latent class...) count only in a title; 'factor model' dropped, it is mostly finance — keeps false hits low; borderline ones listed in data-raw/review.csv — some relevant packages may be left out until reviewed
+- Task 4: added kb_fill(con, packages, functions, methods) shared by kb_build and tests; popularity (number of CRAN packages depending on it) added to ranking as a small tie-break — spec's graph makes it free — may favour well-known packages slightly
+- Task 5: a reused function outside the psychometric set (e.g. ggplot2, stats) is accepted only if that package is installed and exports it — the spec's own example uses ggplot2, whose functions the knowledge base does not list; still proven to exist — a plan needing an uninstalled non-psychometric package is sent back
+- Task 5: without a chat or option, the provider is picked from whichever AI key is set, and announced — friendlier than an error — user may be surprised which provider is used, hence the message
+- Task 6: plans carry help text and licences of the functions they name (plan$help, plan$packages) — write_package/write_checks take no knowledge base connection in the plan's interface but need both — plan objects a little larger
+- Task 6: check_installed returns missing packages and stops itself ("Update ...") when an installed package lacks the function — brief asks for both a return value and a stop — none
+- Task 6: scan also flags pipe, shell.exec, socketConnection, install.packages, file.rename, dyn.load, quit, setwd and web addresses in strings — spec says anything that deletes files, runs commands, uses the internet or evaluates text; the plan's list was shorter — a few more prompts for harmless code
+- Task 7: run_checks scans the code itself through an `approve` callback before running anything, so repaired code is scanned too — spec: scanned before it first runs — none
+- Task 7: repair_package also takes the plan: repair_package(path, plan, results, chat, max = 3) — needed to hold repaired code to the plan — interface differs from the plan document
+- Task 7: every function also gets a separate missing-data test, required from the AI — Review Focus 1 — slightly longer builds
+- Task 7: child processes also lose variables ending in _TOKEN, _SECRET, _PASSWORD, _PAT, _ACCESS_KEY — same reason as API keys — code needing them would fail
+- Task 7: spec says repairs never change the checks; a live run showed the check itself can be wrong (the AI miscounted a run of 2 as 1) and no repair can fix that. Now a failing check is reworked ONCE by a separate conversation that sees the plan and the check but not the code or the value it returned; it may not drop expectations, and every correction is recorded and reported. The code's author still never touches the checks — if wrong, a sound check could be loosened, which the report would show
+- Task 7: code must actually call every planned reuse; repairs send back only changed functions; unchanged code ends the repairs — live run showed the reuse silently dropped and time wasted — none
+- Task 9: a build that stops halfway is marked 'unfinished', and unfinished packages can be dropped but not tried or kept — installing runs code, and unfinished ones may hold code the user refused — must be rebuilt
+- Task 9: packages with leftover errors need force = TRUE to keep, like failed checks — same risk — none
+- Task 9: temporary AI service errors are retried up to 3 times, and a reply that stays unusable gets one last try in a clean conversation — both stopped live builds — a build that cannot succeed takes a little longer to say so
+- Task 9: the AI may not add a seed argument or fix quantities that are normally estimated, and must state a method's assumptions in the plan — live builds did both; the Rasch build fixed the ability SD at 1 and shrank difficulties when the SD was larger — none
+- Task 9: more than five live builds were run, because early ones stopped on missing comparison packages and on faults in packsmith — each costs about 5 to 9 cents — about 1.20 dollars in total
+- Task 9: a function's own example is run once in a child process to see what it returns, and that is added to the help the AI reads — the help page of SNSequate::lin.eq describes its result wrongly, which gave a false 'failed' label — a build takes a few seconds longer
+- Task 9: code may call companion functions of a package in the plan, and checks may use them to prepare data but never as the answer — the equating build could not be written without equate::freqtab — reuse is a little looser than the plan's wording
+- Task 9: packsmith questions stop with an error outside an interactive session — they looped forever — none
+- Task 9: a check that crashes in its own code may be mended up to three times, and its author is told the error; one that disagrees still gets a single blind rework — live builds were falsely labelled failed by crashing checks — an error message could hint at the shape of the package's result
+- Final: tolerances may not be raised when a check is reworked, even for simulation noise — it is the easiest way to pass wrong code — more false 'failed' labels
+- Final: a yes to risky code ends when any of the package's code or checks change — strictest reading of "shown before it runs" — more questions during repairs
+- Final: the five live builds were run again after the fixes — the README must describe the version delivered — about 30 cents
+- Final: methods list and exclusions not judged by the reviewer — they need the user's expertise — a method or package may be missing or wrongly included
+- Final: GPL-3 is used whenever a reused package is GPL — the spec sets it — wrong for the few GPL-2-only or AGPL packages, so check before publishing
+- Final: quality of live AI replies not judged — covered by the five live builds and separate recalculations — five is a small sample
+- Final: deliberately hostile code can get around the checks — the spec says this is not a sandbox, and the README says so — harm if someone runs untrusted requests
+- Final: existing CRAN packages' own examples run after the plan is approved — they are packages the person already installed — none
+- Final: kb_build(path) replaces the file it is given — the person chooses the path — a wrong path loses that file
+- Final: function names differing only in capitals are not handled — unlikely — one file would replace the other on Windows or macOS
+- Final: a comparison function that itself uses the reused one is not detected — the data does not show it — a match could be less independent than it looks
+- Final: placeholder author in generated packages — set options(packsmith.author) — must be changed before publishing
+
+## Smaller problems left for later
+
+- two builds of the same package name at the same moment could write over each other
+- one damaged .packsmith file stops my_packages() and the other commands
+- keep_package() does not check that moving the folder worked
+- if the AI asks a question and also gives search phrases, the question is dropped
+- a comparison function written with "()" costs one extra AI reply
+- a key saved as GEMINI_API_KEY is not recognised, only GOOGLE_API_KEY
+- kb_alternatives() (finding similar functions through the knowledge graph) is not used by the planner yet
+- help pages show some raw Markdown
+
+## Fixed after the final review
+
+- code in help comments ran unscanned — test-guard "code hidden in help comments is found", test-check "risky code in an example does not run" RED→GREEN
+- saved keys reaching generated code — test-check "saved settings reach generated code without keys and passwords" RED→GREEN; confirmed by reading callr, no end-to-end trial with a key in .Renviron (the reviewer's trial was blocked by a permission check)
+- dropping a kept package without asking — test-library "a kept package is recognised however its folder is written" RED→GREEN; not run on Windows
+- approval covering later code — test-make "a yes covers only the code that was shown" RED→GREEN
+- unflagged file writing and deleting — test-guard "ways of overwriting or creating files are flagged" RED→GREEN
+- matching a function against itself — test-write "code that calls the function it is compared with is refused" RED→GREEN
+- one confirmed number labelling the whole function — test-check "every planned check must pass for a label", "what nothing can confirm is named beside the label" RED→GREEN
+- loosened checks — test-check "reworking cannot loosen a check...", "a check that disagreed gets no second chance by crashing", "a corrected check is shown before and after" RED→GREEN
+- gaps in check validation — test-check "a check that could hide a failure is sent back" RED→GREEN
+- unreported calls to missing functions — test-check "a function that does not exist is an error..." RED→GREEN
+- repairs leaving a package worse — test-check "a repair never leaves the package worse than it was" RED→GREEN
+- "update it and try again" — test-write "an updated package is recognised without restarting R" RED→GREEN
+- partial downloads replacing a good knowledge base — test-cran "missing help pages are tried again..." RED→GREEN, suite 417/417
