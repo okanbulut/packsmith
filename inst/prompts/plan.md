@@ -20,6 +20,9 @@ Rules for the plan:
 - Use the standard form of a method. Do not add restrictions that the researcher
   did not ask for, such as fixing a quantity that is normally estimated. Say in
   `purpose` which assumptions the method makes, so that they can be questioned.
+- Functions take ordinary data that a researcher has at hand, such as a data
+  frame, matrix or vector of responses or scores, and return a data frame, vector
+  or list. Do not ask for, or return, another package's own kind of object.
 - Do not give functions an argument for the random seed. Users call `set.seed()`.
 - `missing`: say exactly what the function does with missing responses (NA).
   Real response data nearly always has some.

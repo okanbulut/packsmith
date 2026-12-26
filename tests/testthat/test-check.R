@@ -129,6 +129,23 @@ test_that("a check that skips the comparison or the function is sent back", {
   expect_bad(check_reply("average(base::mean(1))", missing = "average(1)"), "NA")
 })
 
+test_that("checks may prepare data with a reused package, but not take its answer", {
+  plan <- list(
+    name = "toypkg", functions = list(list(uses = list("equate::equate", "stats::sd"))),
+    checks = list(list(against = "SNSequate::lin.eq"))
+  )
+  problems <- function(call) {
+    code <- sprintf(
+      "test_that('x', { r <- average(%s); expect_equal(r, SNSequate::lin.eq(1)) })", call
+    )
+    check_problems("f.R", code, "average", "SNSequate::lin.eq", FALSE, plan)
+  }
+  expect_length(problems("equate::freqtab(c(1, 2))"), 0)
+  expect_length(problems("stats::sd(c(1, 2))"), 0)
+  expect_match(problems("equate::equate(1)"), "itself uses equate::equate")
+  expect_match(problems("psych::alpha(1)"), "psych, which is not part of the plan")
+})
+
 test_that("a repair fixes the code and leaves the checks alone", {
   toy <- local_toy_package(wrong, compare)
   checks <- file.path(toy$path, "tests", "testthat", "test-average-1.R")

@@ -202,7 +202,7 @@ checks_type <- function() {
   )
 }
 
-check_problems <- function(file, code, fun, against, needs_na, allowed) {
+check_problems <- function(file, code, fun, against, needs_na, plan) {
   parsed <- tryCatch(parse(text = code), error = identity)
   if (inherits(parsed, "error")) {
     return(sprintf("%s is not valid R: %s", file, conditionMessage(parsed)))
@@ -222,8 +222,17 @@ check_problems <- function(file, code, fun, against, needs_na, allowed) {
   if (needs_na && !grepl("\\bNA(_[a-z]+_)?\\b", paste(deparse(parsed), collapse = " "))) {
     add("%s does not use any NA.", file)
   }
-  for (package in setdiff(used$package, allowed)) {
+  # A reused package may prepare the data, but its answer proves nothing.
+  reused <- planned_uses(plan)
+  for (package in setdiff(used$package, c(
+    base_packages(), "testthat", plan$name,
+    split_ids(c(reused, planned_comparisons(plan)))$package
+  ))) {
     add("%s uses the package %s, which is not part of the plan.", file, package)
+  }
+  circular <- intersect(paste0(used$package, "::", used$name), reused)
+  for (id in circular[!split_ids(circular)$package %in% base_packages()]) {
+    add("%s proves nothing with %s(), because the package itself uses %s().", file, id, id)
   }
   problems
 }
@@ -241,9 +250,6 @@ write_checks <- function(plan, chat, path) {
       ": ", check$description
     )
   }, "")
-  allowed <- c(
-    base_packages(), "testthat", plan$name, split_ids(planned_comparisons(plan))$package
-  )
   ask <- prompt(
     "checks.md", plan = plan_as_text(plan),
     checks = if (length(wanted)) paste(numbered, collapse = "\n") else "(none)",
@@ -279,7 +285,7 @@ write_checks <- function(plan, chat, path) {
       unlist(lapply(wanted_files, function(want) {
         if (is.null(code[[want$file]])) return(sprintf("%s is missing.", want$file))
         check_problems(
-          want$file, code[[want$file]], want$fun, want$against, want$missing, allowed
+          want$file, code[[want$file]], want$fun, want$against, want$missing, plan
         )
       }))
     },
@@ -336,9 +342,6 @@ recheck <- function(path, plan, results, chat, approve = refuse_risky, full = TR
   )
 
   revised <- no_revisions()
-  allowed <- c(
-    base_packages(), "testthat", plan$name, split_ids(planned_comparisons(plan))$package
-  )
   for (new in reply$files) {
     i <- match(new$file, files)
     if (is.na(i)) next
@@ -347,7 +350,7 @@ recheck <- function(path, plan, results, chat, approve = refuse_risky, full = TR
       plan$checks[[as.integer(failed$which[i])]]$against
     }
     problems <- check_problems(
-      new$file, corrected, failed$fun[i], against, failed$which[i] == "missing", allowed
+      new$file, corrected, failed$fun[i], against, failed$which[i] == "missing", plan
     )
     # Correcting a check must not make it test less.
     if (length(problems) || count_expectations(corrected) < count_expectations(code[i])) next

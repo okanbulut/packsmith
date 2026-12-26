@@ -29,7 +29,8 @@ Rules:
 - `missing`: give one entry for every function in the plan. Put `NA` in the data
   and test that the function treats it exactly as the plan says.
 - Call the package's own functions by name, without `library()`. Call everything
-  outside base R and testthat as `package::function()`.
+  outside base R and testthat as `package::function()`. The packages that the
+  plan reuses may prepare the data, but never supply the answer to compare with.
 - Rely only on what the plan promises: the arguments, the returned value and the
   names it states. Do not test messages word for word, or anything the plan does
   not mention.
