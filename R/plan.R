@@ -188,18 +188,16 @@ plan_package <- function(description, chat = NULL, con = NULL) {
   for (attempt in 1:2) {
     plan <- tidy_plan(chat$chat_structured(ask, type = plan_type(), convert = FALSE))
     problems <- plan_problems(plan, con)
-    if (length(problems) == 0) return(new_plan(plan, description))
+    if (length(problems) == 0) return(add_reference(new_plan(plan, description), con))
     ask <- paste0(
       "That plan cannot be used:\n", paste("-", problems, collapse = "\n"),
       "\nGive the whole plan again with these problems fixed."
     )
   }
-  names(problems) <- rep("x", length(problems))
-  cli::cli_abort(c(
-    "The AI could not produce a usable plan.",
-    gsub("}", "}}", gsub("{", "{{", problems, fixed = TRUE), fixed = TRUE),
+  abort_with(
+    "The AI could not produce a usable plan.", problems,
     i = "Try again, or describe the package in more detail."
-  ))
+  )
 }
 
 new_plan <- function(plan, description) {
@@ -207,15 +205,41 @@ new_plan <- function(plan, description) {
   structure(plan, class = "packsmith_plan")
 }
 
+# Keep the help text and licences of the functions a plan names, so the later
+# steps do not need the knowledge base.
+add_reference <- function(plan, con) {
+  ids <- unique(c(planned_uses(plan), planned_comparisons(plan)))
+  help <- lapply(ids, function(id) {
+    topic <- kb_topics(id, con)
+    if (length(topic) == 0) return(NULL)
+    f <- DBI::dbGetQuery(con, "SELECT * FROM functions WHERE id = ?", list(topic[1]))
+    parts <- c(
+      Title = f$title, Description = f$description, Usage = f$usage,
+      Arguments = f$arguments, Value = f$value, Examples = substr(f$examples, 1, 1500)
+    )
+    parts <- parts[!is.na(parts)]
+    paste0(names(parts), ": ", parts, collapse = "\n")
+  })
+  names(help) <- ids
+  plan$help <- help[lengths(help) > 0]
+  plan$packages <- DBI::dbGetQuery(
+    con, "SELECT name, license FROM packages WHERE name = ?",
+    list(unique(split_ids(ids)$package))
+  )
+  plan
+}
+
 #' @export
 print.packsmith_plan <- function(x, ...) {
-  say <- function(...) cat(strwrap(paste0(...), exdent = 6), sep = "\n")
+  say <- function(..., indent = 2) {
+    cat(strwrap(paste0(...), indent = indent, exdent = indent + 4), sep = "\n")
+  }
   if (length(x$functions) == 0) {
-    say("I need to know one thing first: ", x$question)
+    say("I need to know one thing first: ", x$question, indent = 0)
     return(invisible(x))
   }
   if (!is.null(x$existing)) {
-    say(x$existing, "() may already do all of this. Consider using it instead.")
+    say(x$existing, "() may already do all of this. Consider using it instead.", indent = 0)
     cat("\n")
   }
   cat(x$name, ": ", x$title, "\n\n", sep = "")
@@ -226,13 +250,13 @@ print.packsmith_plan <- function(x, ...) {
     for (id in uses) {
       by <- Filter(function(f) id %in% unlist(f$uses), x$functions)
       by <- vapply(by, function(f) paste0(f$name, "()"), "")
-      say("  ", id, "  (for ", paste(by, collapse = ", "), ")")
+      say(id, " (for ", paste(by, collapse = ", "), ")")
     }
   }
   cat("Writing:\n")
-  for (f in x$functions) say("  ", f$name, "()  ", f$purpose)
+  for (f in x$functions) say(f$name, "(): ", f$purpose)
   cat("Missing data:\n")
-  for (f in x$functions) say("  ", f$name, "()  ", f$missing)
+  for (f in x$functions) say(f$name, "(): ", f$missing)
   cat("Checked by:\n")
   for (check in x$checks) {
     how <- switch(check$kind,
@@ -240,7 +264,7 @@ print.packsmith_plan <- function(x, ...) {
       recover = "known answers. ",
       none = "nothing can confirm this one. "
     )
-    say("  ", check$fun, "()  ", how, check$description)
+    say(check$fun, "(): ", how, check$description)
   }
   invisible(x)
 }

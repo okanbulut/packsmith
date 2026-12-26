@@ -9,8 +9,9 @@ Rules for the plan:
   Do not add extras.
 - `existing`: if ONE function listed above already does the whole job as asked,
   give its id. Otherwise leave it empty. Still give the plan in both cases.
-- `uses`: reuse well-established functions where they fit, as
-  "package::function". Use only functions listed above, or functions in R's own
+- `uses`: reuse a well-established function rather than rewriting what it does,
+  and write new code only for what is missing. Give them as "package::function".
+  Use only functions listed above, or functions in R's own
   packages (stats, utils, graphics, grDevices, methods). ggplot2 is allowed for
   plots. If the researcher asked for something written from scratch, do not
   reuse a function that does that job.

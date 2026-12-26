@@ -85,7 +85,7 @@ test_that("an empty request is refused before any AI call", {
 test_that("printing shows what is reused, written, and checked", {
   got <- ask(plan_reply(), con = local_toy_kb())
   text <- paste(capture.output(print(got$plan)), collapse = "\n")
-  for (part in c("Reusing:", "careless::longstring", "Writing:", "flag_careless()",
+  for (part in c("Reusing:\n  careless::longstring", "Writing:\n  flag_careless()",
                  "Missing data:", "Missing answers end a run.", "Checked by:",
                  "Simulated straightliners are flagged.")) {
     expect_match(text, part, fixed = TRUE)
@@ -107,4 +107,17 @@ test_that("without any AI set up, the message names what to set", {
 
 test_that("something that is not a chat is refused", {
   expect_error(get_chat(42), "chat")
+})
+
+test_that("a plan carries the help text and licence of the functions it names", {
+  got <- ask(
+    plan_reply(checks = list(list(
+      fun = "flag_careless", kind = "match", against = "psych::alpha",
+      description = "x"
+    ))),
+    con = local_toy_kb()
+  )
+  expect_match(got$plan$help[["careless::longstring"]], "longest string")
+  expect_named(got$plan$help, c("careless::longstring", "psych::alpha"))
+  expect_equal(got$plan$packages$license[got$plan$packages$name == "careless"], "GPL-2")
 })
