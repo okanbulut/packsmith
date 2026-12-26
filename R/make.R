@@ -76,6 +76,7 @@ make_package <- function(description, chat = NULL, ask = interactive()) {
     cli::cli_abort("{.pkg {still}} could not be installed, so nothing was built.")
   }
 
+  plan <- add_returns(plan)
   approve <- approver(ask)
   coder <- fresh_chat(chat)
   cli::cli_inform(c(">" = "Writing the code"))

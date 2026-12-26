@@ -13,10 +13,10 @@ child_env <- function() {
 
 # Run a function in a separate R process with a time limit. This contains
 # accidents. It is not a security sandbox.
-run_child <- function(fun, args = list(), libpath = .libPaths()) {
+run_child <- function(fun, args = list(), libpath = .libPaths(), timeout = time_limit()) {
   callr::r(
     fun, args = args, libpath = libpath, env = child_env(),
-    timeout = time_limit(), spinner = FALSE
+    timeout = timeout, spinner = FALSE
   )
 }
 
