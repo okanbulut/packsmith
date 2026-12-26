@@ -60,3 +60,59 @@ local_toy_kb <- function(env = parent.frame()) {
   kb_fill(con, packages, functions)
   con
 }
+
+# Stands in for an ellmer chat. Hands out `replies` in order, whichever
+# conversation asks, and records every prompt with its conversation.
+fake_chat <- function(replies) {
+  log <- new.env()
+  log$replies <- replies
+  log$prompts <- character()
+  log$conversation <- integer()
+  log$started <- 0L
+  start <- function() {
+    log$started <- log$started + 1L
+    id <- log$started
+    answer <- function(..., type = NULL, convert = TRUE, echo = NULL) {
+      if (length(log$replies) == 0) stop("The fake chat has no reply left.")
+      log$prompts <- c(log$prompts, paste(..., collapse = "\n"))
+      log$conversation <- c(log$conversation, id)
+      reply <- log$replies[[1]]
+      log$replies <- log$replies[-1]
+      if (is.function(reply)) reply() else reply
+    }
+    list(chat = answer, chat_structured = answer, log = log,
+         clone = function(...) start(), set_turns = function(turns) invisible())
+  }
+  start()
+}
+
+look_reply <- function(..., question = NULL) {
+  list(question = question, queries = list(...))
+}
+
+# Replace whole fields. modifyList() would merge nested lists instead.
+replace_fields <- function(x, new) {
+  x[names(new)] <- new
+  x
+}
+
+plan_reply <- function(...) {
+  replace_fields(list(
+    name = "flagcare",
+    title = "Flag Careless Respondents",
+    question = NULL,
+    existing = NULL,
+    functions = list(list(
+      name = "flag_careless",
+      purpose = "Flags respondents with long runs of identical answers.",
+      arguments = list(list(name = "x", description = "A response matrix.")),
+      returns = "A logical vector.",
+      missing = "Missing answers end a run.",
+      uses = list("careless::longstring")
+    )),
+    checks = list(list(
+      fun = "flag_careless", kind = "recover", against = NULL,
+      description = "Simulated straightliners are flagged."
+    ))
+  ), list(...))
+}

@@ -1,0 +1,30 @@
+Plan the package. These existing functions were found in a knowledge base of
+CRAN packages:
+
+{{candidates}}
+
+Rules for the plan:
+
+- Plan the smallest set of functions that does what was asked: usually 1 to 4.
+  Do not add extras.
+- `existing`: if ONE function listed above already does the whole job as asked,
+  give its id. Otherwise leave it empty. Still give the plan in both cases.
+- `uses`: reuse well-established functions where they fit, as
+  "package::function". Use only functions listed above, or functions in R's own
+  packages (stats, utils, graphics, grDevices, methods). ggplot2 is allowed for
+  plots. If the researcher asked for something written from scratch, do not
+  reuse a function that does that job.
+- `missing`: say exactly what the function does with missing responses (NA).
+  Real response data nearly always has some.
+- `checks`: give at least one check per function, saying how its numbers can be
+  confirmed. Choose the strongest kind that applies:
+  - `match`: the function calculates something that an existing function also
+    calculates. Give that function's id in `against`. It must be independent, so
+    never name a function that this package itself reuses.
+  - `recover`: simulate data with known true values and confirm that the
+    function finds them, or use a small case whose answer can be worked out by
+    hand.
+  - `none`: nothing can confirm it, such as the look of a plot.
+- `name`: a short new package name, using only letters and digits. It must not be
+  an existing package.
+- Write descriptions in plain English for a researcher, not a programmer.

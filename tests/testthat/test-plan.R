@@ -1,0 +1,110 @@
+ask <- function(..., request = "Flag careless respondents", con) {
+  chat <- fake_chat(list(look_reply("long string", "careless responding"), ...))
+  plan <- plan_package(request, chat = chat, con = con)
+  list(plan = plan, log = chat$log)
+}
+
+with_function <- function(...) {
+  reply <- plan_reply()
+  reply$functions[[1]] <- replace_fields(reply$functions[[1]], list(...))
+  reply
+}
+
+test_that("a sound plan is accepted, and the AI saw what the knowledge base found", {
+  got <- ask(plan_reply(), con = local_toy_kb())
+  expect_s3_class(got$plan, "packsmith_plan")
+  expect_equal(got$plan$name, "flagcare")
+  expect_equal(got$plan$description, "Flag careless respondents")
+  expect_length(got$log$prompts, 2)
+  expect_match(got$log$prompts[2], "careless::longstring", fixed = TRUE)
+})
+
+test_that("a reused function that does not exist is sent back, then refused", {
+  con <- local_toy_kb()
+  bad <- with_function(uses = list("careless::made_up"))
+  got <- ask(bad, plan_reply(), con = con)
+  expect_match(got$log$prompts[3], "careless::made_up", fixed = TRUE)
+  expect_equal(got$plan$functions[[1]]$uses, list("careless::longstring"))
+  expect_error(ask(bad, bad, con = con), "careless::made_up")
+})
+
+test_that("a comparison with a function that does not exist is refused", {
+  bad <- plan_reply(checks = list(list(
+    fun = "flag_careless", kind = "match", against = "difR::nope", description = "x"
+  )))
+  expect_error(ask(bad, bad, con = local_toy_kb()), "difR::nope")
+})
+
+test_that("checking a function against something the plan reuses is circular", {
+  bad <- plan_reply(checks = list(list(
+    fun = "flag_careless", kind = "match", against = "careless::longstring",
+    description = "x"
+  )))
+  expect_error(ask(bad, bad, con = local_toy_kb()), "circular")
+})
+
+test_that("every function must say how it treats missing data, and be checked", {
+  con <- local_toy_kb()
+  silent <- with_function(missing = " ")
+  expect_error(ask(silent, silent, con = con), "missing data")
+  unchecked <- plan_reply()
+  unchecked$checks <- list()
+  expect_error(ask(unchecked, unchecked, con = con), "no check")
+})
+
+test_that("names that are taken or not allowed are refused", {
+  con <- local_toy_kb()
+  for (name in c("zoo", "ZOO", "stats", "bad_name", "../x")) {
+    bad <- plan_reply(name = name)
+    expect_error(ask(bad, bad, con = con), "name", info = name)
+  }
+})
+
+test_that("installed functions outside the psychometric set may be reused", {
+  con <- local_toy_kb()
+  fine <- with_function(uses = list("stats::mahalanobis"))
+  expect_no_error(ask(fine, con = con))
+  bad <- with_function(uses = list("stats::not_there"))
+  expect_error(ask(bad, bad, con = con), "stats::not_there")
+})
+
+test_that("a vague request gets a question and nothing else", {
+  chat <- fake_chat(list(look_reply(question = "Which kind of data do you have?")))
+  plan <- plan_package("Analyse my data", chat = chat, con = local_toy_kb())
+  expect_equal(plan$question, "Which kind of data do you have?")
+  expect_length(plan$functions, 0)
+  expect_length(chat$log$prompts, 1)
+  expect_output(print(plan), "Which kind of data do you have?", fixed = TRUE)
+})
+
+test_that("an empty request is refused before any AI call", {
+  chat <- fake_chat(list())
+  expect_error(plan_package("  ", chat = chat, con = local_toy_kb()), "Describe")
+})
+
+test_that("printing shows what is reused, written, and checked", {
+  got <- ask(plan_reply(), con = local_toy_kb())
+  text <- paste(capture.output(print(got$plan)), collapse = "\n")
+  for (part in c("Reusing:", "careless::longstring", "Writing:", "flag_careless()",
+                 "Missing data:", "Missing answers end a run.", "Checked by:",
+                 "Simulated straightliners are flagged.")) {
+    expect_match(text, part, fixed = TRUE)
+  }
+})
+
+test_that("an existing answer is shown before anything else", {
+  got <- ask(plan_reply(existing = "careless::longstring"), con = local_toy_kb())
+  lines <- capture.output(print(got$plan))
+  expect_match(lines[1], "careless::longstring", fixed = TRUE)
+})
+
+test_that("without any AI set up, the message names what to set", {
+  withr::local_envvar(OPENAI_API_KEY = NA, ANTHROPIC_API_KEY = NA, GOOGLE_API_KEY = NA)
+  withr::local_options(packsmith.chat = NULL)
+  expect_error(get_chat(NULL), "OPENAI_API_KEY")
+  expect_error(get_chat("anthropic"), "ANTHROPIC_API_KEY")
+})
+
+test_that("something that is not a chat is refused", {
+  expect_error(get_chat(42), "chat")
+})
