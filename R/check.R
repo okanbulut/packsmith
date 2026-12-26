@@ -251,7 +251,7 @@ write_checks <- function(plan, chat, path) {
   )
 
   for (attempt in 1:2) {
-    reply <- chat$chat_structured(ask, type = checks_type(), convert = FALSE)
+    reply <- ask_ai(chat, ask, checks_type())
     code_for <- function(entries, field, value) {
       hit <- Filter(function(x) identical(as.character(x[[field]]), as.character(value)), entries)
       if (length(hit)) strip_fences(hit[[1]]$code)
@@ -327,13 +327,14 @@ recheck <- function(path, plan, results, chat, approve = refuse_risky, full = TR
   code <- vapply(files, function(file) {
     paste(readLines(file.path(dir, file), encoding = "UTF-8"), collapse = "\n")
   }, "")
-  reply <- fresh_chat(chat)$chat_structured(
+  reply <- ask_ai(
+    fresh_chat(chat),
     prompt(
       "recheck.md", plan = plan_as_text(plan),
       tests = paste0("### ", files, "\n\n", code, collapse = "\n\n"),
       help = help_as_text(plan, planned_comparisons(plan))
     ),
-    type = recheck_type(), convert = FALSE
+    recheck_type()
   )
 
   revised <- no_revisions()

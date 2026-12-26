@@ -131,3 +131,16 @@ test_that("a plan carries the help text and licence of the functions it names", 
   expect_named(got$plan$help, c("careless::longstring", "psych::alpha"))
   expect_equal(got$plan$packages$license[got$plan$packages$name == "careless"], "GPL-2")
 })
+
+test_that("the AI is told which packages are already installed", {
+  con <- local_kb()
+  packages <- rbind(package_row("xml2"), package_row("notInstalledAnywhere"))
+  packages$depends <- list(character(), character())
+  kb_fill(con, packages, rbind(
+    function_row("xml2::kappa", "Kappa for raters", "", "|kappa|"),
+    function_row("notInstalledAnywhere::kappa", "Kappa for raters", "", "|kappa|")
+  ))
+  text <- strsplit(describe_candidates("kappa raters", con), "\n- ")[[1]]
+  expect_match(grep("xml2::", text, value = TRUE), "installed")
+  expect_no_match(grep("notInstalledAnywhere::", text, value = TRUE), ", installed")
+})

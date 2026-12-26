@@ -56,8 +56,9 @@ describe_candidates <- function(queries, con, each = 12, most = 40) {
     names <- strsplit(gsub("^\\||\\|$", "", rows$callable[i]), "|", fixed = TRUE)[[1]]
     paste0(rows$package[i], "::", utils::head(names, 6), collapse = ", ")
   }, "")
+  installed <- nzchar(vapply(rows$package, function(p) system.file(package = p), ""))
   paste0(
-    "- ", calls, " [", rows$license, "]",
+    "- ", calls, " [", rows$license, ifelse(installed, ", installed", ""), "]",
     ifelse(is.na(rows$methods), "", paste0(" methods: ", rows$methods)), "\n  ",
     rows$title, ". ", short(rows$description, 220), "\n  usage: ",
     short(rows$usage, 260), collapse = "\n"
@@ -178,9 +179,8 @@ plan_package <- function(description, chat = NULL, con = NULL) {
   }
   chat <- fresh_chat(get_chat(chat))
 
-  look <- chat$chat_structured(
-    prompt("look.md", description = description),
-    type = look_type(), convert = FALSE
+  look <- ask_ai(
+    chat, prompt("look.md", description = description), look_type()
   )
   if (nzchar(trimws(look$question %||% "")) && length(look$queries) == 0) {
     return(new_plan(list(question = look$question, functions = list()), description))
@@ -189,7 +189,7 @@ plan_package <- function(description, chat = NULL, con = NULL) {
   candidates <- describe_candidates(c(description, unlist(look$queries)), con)
   ask <- prompt("plan.md", candidates = candidates)
   for (attempt in 1:2) {
-    plan <- tidy_plan(chat$chat_structured(ask, type = plan_type(), convert = FALSE))
+    plan <- tidy_plan(ask_ai(chat, ask, plan_type()))
     problems <- plan_problems(plan, con)
     if (length(problems) == 0) return(add_reference(new_plan(plan, description), con))
     ask <- paste0(

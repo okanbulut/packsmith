@@ -137,7 +137,7 @@ files_problems <- function(files, plan) {
 # holds the code so far, for functions the AI leaves unchanged.
 ask_for_code <- function(chat, ask, plan, current = list()) {
   for (attempt in 1:2) {
-    reply <- chat$chat_structured(ask, type = code_type(), convert = FALSE)
+    reply <- ask_ai(chat, ask, code_type())
     files <- lapply(reply$functions, function(f) strip_fences(f$code))
     names(files) <- sub("\\(.*", "", vapply(reply$functions, function(f) f$name, ""))
     planned <- vapply(plan$functions, function(f) f$name, "")

@@ -55,3 +55,27 @@ prompt <- function(file, ...) {
   }
   text
 }
+
+# Ask for a structured reply, trying again if the service has a passing problem.
+ask_ai <- function(chat, ask, type) {
+  passing <- function(e) {
+    inherits(e, "httr2_failure") ||
+      (inherits(e, "httr2_http") && isTRUE(e$status >= 500))
+  }
+  for (attempt in 1:4) {
+    reply <- tryCatch(
+      list(value = chat$chat_structured(ask, type = type, convert = FALSE)),
+      error = identity
+    )
+    if (!inherits(reply, "error")) return(reply$value)
+    if (!passing(reply)) stop(reply)
+    if (attempt < 4) {
+      cli::cli_inform(c("!" = "The AI service did not respond. Trying again."))
+      Sys.sleep(getOption("packsmith.wait", 2) * 2^attempt)
+    }
+  }
+  abort_with(
+    "The AI service is not responding, so the build stopped.",
+    conditionMessage(reply), i = "Check your internet connection, or try again later."
+  )
+}

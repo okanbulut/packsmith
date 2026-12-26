@@ -14,8 +14,10 @@ Rules for the plan:
   and write new code only for what is missing. Give them as "package::function".
   Use only functions listed above, or functions in R's own
   packages (stats, utils, graphics, grDevices, methods). ggplot2 is allowed for
-  plots. If the researcher asked for something written from scratch, do not
+  plots. Where several would do equally well, prefer one marked "installed", both
+  here and in `against`. If the researcher asked for something written from scratch, do not
   reuse a function that does that job.
+- Do not give functions an argument for the random seed. Users call `set.seed()`.
 - `missing`: say exactly what the function does with missing responses (NA).
   Real response data nearly always has some.
 - `checks`: give at least one check per function, saying how its numbers can be

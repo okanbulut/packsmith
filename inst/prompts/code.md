@@ -22,14 +22,18 @@ Rules:
   Call reused packages with `package::function()` there too.
 - Call everything outside base R as `package::function()`, including `stats::`,
   `utils::` and `graphics::`. Never use `library()`, `require()` or `@import`.
-- Use only the existing functions named in the plan, and R's own packages.
-- Check the input at the start and stop with a message that a researcher can
-  act on. Accept a data frame wherever a matrix is expected. Keep row and column
+- Call every existing function listed in the plan's `uses`, and no others apart
+  from R's own packages. Do not rewrite what a listed function already does.
+- Check the input briefly at the start, for the mistakes a researcher is likely
+  to make, and stop with a message that they can act on. Accept a data frame wherever a matrix is expected. Keep row and column
   names where they are useful.
 - Return results; do not print them. Plot functions draw the plot and return
   their data invisibly.
+- For random numbers use R's own functions, such as `sample()` and
+  `stats::rnorm()`. Do not take a seed argument or call `set.seed()`: users set
+  the seed themselves.
 - Do not read or write files, use the internet, run system commands, change
-  global options or the random seed, or build code from text.
+  global options, or build code from text.
 - For iterative estimation, stop at a stated tolerance, limit the number of
   iterations, and warn if it did not converge.
 - Write clear code: short functions, plain names, comments only where the reason

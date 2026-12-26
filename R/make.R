@@ -88,7 +88,8 @@ make_package <- function(description, chat = NULL, ask = interactive()) {
   evidence <- label_evidence(plan, results)
   write_marker(
     path, status = "draft", evidence = as.list(evidence),
-    errors = as.list(results$errors), corrected_checks = results$revised
+    errors = as.list(results$errors), corrected_checks = results$revised,
+    repairs = results$repairs %||% 0
   )
   report(plan, evidence, results, started)
   invisible(path)
