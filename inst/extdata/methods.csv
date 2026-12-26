@@ -29,7 +29,7 @@ optimal_scaling,Correspondence analysis and optimal scaling,optimal scaling|nonl
 exploratory_factor_analysis,Factor analysis,exploratory factor analysis|exploratory factor analyses|principal axis factor|EFA
 confirmatory_factor_analysis,Factor analysis,confirmatory factor analysis|confirmatory factor analyses|CFA
 principal_component_analysis,Factor analysis,principal component analysis|principal components analysis|PCA
-number_of_factors,Factor analysis,number of factors|parallel analysis|scree plot|minimum average partial
+number_of_factors,Factor analysis,number of factors|many factors|factors to retain|parallel analysis|scree plot|minimum average partial
 factor_rotation,Factor analysis,factor rotation|varimax|oblimin|promax|rotation of factor loading|geomin
 bifactor_model,Factor analysis,bifactor|bi factor|schmid leiman
 factor_scores,Factor analysis,factor score
@@ -104,7 +104,7 @@ gdina_model,Cognitive diagnosis,GDINA|G DINA|generalized dina
 q_matrix,Cognitive diagnosis,Q matrix|Q matrices|qmatrix
 attribute_mastery,Cognitive diagnosis,attribute profile|attribute mastery|skill mastery|attribute pattern
 cronbach_alpha,Reliability,cronbach|coefficient alpha|guttman's lambda|KR20|KR 20
-coefficient_omega,Reliability,coefficient omega|mcdonald's omega|omega hierarchical|omega total|composite reliability
+coefficient_omega,Reliability,coefficient omega|omega coefficient|omega reliability|mcdonald's omega|omega hierarchical|omega total|composite reliability
 split_half_reliability,Reliability,split half|spearman brown
 interrater_agreement,Reliability,interrater|inter rater|cohen's kappa|fleiss|krippendorff|intercoder|rater agreement
 intraclass_correlation,Reliability,intraclass correlation|intra class correlation

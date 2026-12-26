@@ -1,12 +1,3 @@
-function_row <- function(id, title, description = NA_character_, callable = "") {
-  parts <- strsplit(id, "::", fixed = TRUE)[[1]]
-  data.frame(
-    id, package = parts[1], name = parts[2], callable, title, description,
-    usage = NA_character_, arguments = NA_character_, value = NA_character_,
-    examples = NA_character_, url = NA_character_
-  )
-}
-
 toy_methods <- data.frame(
   name = c("mantel_haenszel_dif", "computerized_adaptive_testing"),
   area = c("Differential item functioning", "Adaptive testing"),
