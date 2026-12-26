@@ -27,7 +27,14 @@ average_checks <- function() list(
     'test_that("missing", { expect_equal(average(c(1, NA, 3)), 2) })'))
 )
 
-local_home <- function(env = parent.frame()) {
+# R's own package check takes several seconds. The first test runs it for real,
+# and so does test-check.R. The others skip it.
+local_home <- function(full = FALSE, env = parent.frame()) {
+  if (!full) {
+    local_mocked_bindings(run_package_check = function(path) {
+      list(errors = character(), warnings = character())
+    }, .env = env)
+  }
   local_packsmith_dir(env)
   con <- kb_create(kb_path())
   packages <- package_row("mirt")
@@ -57,7 +64,7 @@ quietly <- function(code) {
 }
 
 test_that("a description becomes a checked draft", {
-  local_home()
+  local_home(full = TRUE)
   chat <- fake_chat(list(look_reply("mean"), average_plan(), average_code(), average_checks()))
   path <- quietly(make_package("Average scores", chat = chat, ask = FALSE))
   got <- my_packages()
@@ -194,6 +201,8 @@ test_that("a build that cannot be repaired is reported as failed, with the reaso
   expect_equal(my_packages()$evidence, "average: failed")
   expect_match(said, "failed")
   expect_match(said, "to equal")
+  expect_match(said, "code or the check may be wrong")
+  expect_match(gsub("\\s", "", said), "toypkg/tests/testthat", fixed = TRUE)
   expect_length(chat$log$replies, 0)
 })
 

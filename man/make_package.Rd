@@ -32,7 +32,8 @@ Every function gets one label for the evidence behind its numbers:
 * `matched`: agrees with an independent, existing function.
 * `recovered`: finds known values in simulated or hand-worked data.
 * `unverified`: runs, but nothing confirms the numbers.
-* `failed`: a check did not pass, so do not rely on it.
+* `failed`: a check did not pass. Either the code or the check is wrong, so do
+  not rely on the function until you have looked at both.
 
 The checks are written by a separate AI conversation that never sees the code.
 If one fails, it is reworked once without showing what the code returned, and

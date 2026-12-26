@@ -32,7 +32,8 @@ install_from_cran <- function(packages) {
 #' * `matched`: agrees with an independent, existing function.
 #' * `recovered`: finds known values in simulated or hand-worked data.
 #' * `unverified`: runs, but nothing confirms the numbers.
-#' * `failed`: a check did not pass, so do not rely on it.
+#' * `failed`: a check did not pass. Either the code or the check is wrong, so do
+#'   not rely on the function until you have looked at both.
 #'
 #' The checks are written by a separate AI conversation that never sees the code.
 #' If one fails, it is reworked once without showing what the code returned, and
@@ -100,7 +101,7 @@ make_package <- function(description, chat = NULL, ask = interactive()) {
     errors = as.list(results$errors), corrected_checks = results$revised,
     repairs = results$repairs %||% 0
   )
-  report(plan, evidence, results, started)
+  report(plan, evidence, results, started, path)
   invisible(path)
 }
 
@@ -176,10 +177,10 @@ evidence_meaning <- c(
   matched = "agrees with an independent existing function",
   recovered = "finds the known answers",
   unverified = "runs, but nothing confirms the numbers",
-  failed = "a check did not pass, so do not rely on it"
+  failed = "a check did not pass; the code or the check may be wrong"
 )
 
-report <- function(plan, evidence, results, started) {
+report <- function(plan, evidence, results, started, path) {
   escape <- function(x) gsub("}", "}}", gsub("{", "{{", x, fixed = TRUE), fixed = TRUE)
   symbol <- c(matched = "v", recovered = "v", unverified = "!", failed = "x")
   lines <- paste0(names(evidence), "(): ", evidence, ", ", evidence_meaning[evidence])
@@ -192,6 +193,11 @@ report <- function(plan, evidence, results, started) {
   if (nzchar(trouble)) {
     cli::cli_inform(c("!" = "These problems remain:"))
     cli::cli_verbatim(trouble)
+  }
+  if ("failed" %in% evidence) {
+    cli::cli_inform(c(i = "Compare the code in {.path {file.path(path, 'R')}} with the
+                           checks in {.path {file.path(path, 'tests', 'testthat')}}
+                           before you rely on this."))
   }
   for (i in seq_len(nrow(results$revised))) {
     cli::cli_inform(c(i = paste0(
