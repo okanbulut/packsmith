@@ -250,43 +250,41 @@ write_checks <- function(plan, chat, path) {
     help = help_as_text(plan, planned_comparisons(plan))
   )
 
-  for (attempt in 1:2) {
-    reply <- ask_ai(chat, ask, checks_type())
-    code_for <- function(entries, field, value) {
-      hit <- Filter(function(x) identical(as.character(x[[field]]), as.character(value)), entries)
-      if (length(hit)) strip_fences(hit[[1]]$code)
-    }
-    files <- list()
-    problems <- character()
-    collect <- function(file, code, fun, against, needs_na) {
-      if (is.null(code)) {
-        problems <<- c(problems, sprintf("%s is missing.", file))
-      } else {
-        files[[file]] <<- code
-        problems <<- c(problems, check_problems(file, code, fun, against, needs_na, allowed))
-      }
-    }
-    for (i in wanted) {
-      check <- plan$checks[[i]]
-      collect(check_file(check$fun, i), code_for(reply$checks, "number", i),
-              check$fun, check$against, FALSE)
-    }
-    for (fun in functions) {
-      code <- code_for(lapply(reply$missing, function(x) {
-        x$fun <- sub("\\(.*", "", x$fun)
-        x
-      }), "fun", fun)
-      collect(check_file(fun, "missing"), code, fun, NULL, TRUE)
-    }
-    if (length(problems) == 0) break
-    ask <- paste0(
-      "Those tests cannot be used:\n", paste("-", problems, collapse = "\n"),
-      "\nGive all of them again with these problems fixed."
-    )
+  code_for <- function(entries, field, value) {
+    hit <- Filter(function(x) {
+      sub("\\(.*", "", as.character(x[[field]])) == as.character(value)
+    }, entries)
+    if (length(hit)) strip_fences(hit[[1]]$code)
   }
-  if (length(problems)) {
-    abort_with("The AI could not write usable checks for the numbers.", problems)
-  }
+  wanted_files <- c(
+    lapply(wanted, function(i) list(
+      file = check_file(plan$checks[[i]]$fun, i), fun = plan$checks[[i]]$fun,
+      against = plan$checks[[i]]$against, missing = FALSE, number = i
+    )),
+    lapply(functions, function(fun) list(
+      file = check_file(fun, "missing"), fun = fun, missing = TRUE
+    ))
+  )
+  files <- ask_until_usable(
+    chat, ask, checks_type(),
+    read = function(reply) {
+      code <- lapply(wanted_files, function(want) {
+        if (want$missing) code_for(reply$missing, "fun", want$fun)
+        else code_for(reply$checks, "number", want$number)
+      })
+      names(code) <- vapply(wanted_files, function(want) want$file, "")
+      code
+    },
+    problems_in = function(code) {
+      unlist(lapply(wanted_files, function(want) {
+        if (is.null(code[[want$file]])) return(sprintf("%s is missing.", want$file))
+        check_problems(
+          want$file, code[[want$file]], want$fun, want$against, want$missing, allowed
+        )
+      }))
+    },
+    failure = "The AI could not write usable checks for the numbers."
+  )
 
   dir <- file.path(path, "tests", "testthat")
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
@@ -381,7 +379,7 @@ repair_package <- function(path, plan, results, chat, max = 3,
   while (results$repairs < max && nzchar(problems_as_text(results))) {
     current <- read_code(path)
     ask <- prompt("repair.md", problems = problems_as_text(results))
-    files <- tryCatch(ask_for_code(chat, ask, plan, current), error = identity)
+    files <- tryCatch(ask_for_code(chat, ask, plan, current, tries = 2), error = identity)
     repairs <- results$repairs + 1
     if (inherits(files, "error")) {
       results$errors <- c(results$errors, conditionMessage(files))

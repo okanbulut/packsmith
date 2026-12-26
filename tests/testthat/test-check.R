@@ -121,7 +121,7 @@ test_that("a check that skips the comparison or the function is sent back", {
   toy <- local_toy_package(right)
   expect_bad <- function(reply, message) {
     expect_error(
-      write_checks(toy$plan, fake_chat(list(reply, reply)), toy$path), message
+      write_checks(toy$plan, fake_chat(rep(list(reply), 3)), toy$path), message
     )
   }
   expect_bad(check_reply("average(1)"), "base::mean")

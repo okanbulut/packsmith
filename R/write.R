@@ -133,23 +133,20 @@ files_problems <- function(files, plan) {
   )
 }
 
-# Ask for code, check it against the plan, and allow one correction. `current`
+# Ask for code and check it against the plan. `current`
 # holds the code so far, for functions the AI leaves unchanged.
-ask_for_code <- function(chat, ask, plan, current = list()) {
-  for (attempt in 1:2) {
-    reply <- ask_ai(chat, ask, code_type())
-    files <- lapply(reply$functions, function(f) strip_fences(f$code))
-    names(files) <- sub("\\(.*", "", vapply(reply$functions, function(f) f$name, ""))
-    planned <- vapply(plan$functions, function(f) f$name, "")
-    files <- replace_all(current, files[names(files) %in% planned])
-    problems <- files_problems(files, plan)
-    if (length(problems) == 0) return(files)
-    ask <- paste0(
-      "That code cannot be used:\n", paste("-", problems, collapse = "\n"),
-      "\nGive the code for every function again with these problems fixed."
-    )
-  }
-  abort_with("The AI could not write usable code.", problems)
+ask_for_code <- function(chat, ask, plan, current = list(), tries = 3) {
+  planned <- vapply(plan$functions, function(f) f$name, "")
+  ask_until_usable(
+    chat, ask, code_type(),
+    read = function(reply) {
+      files <- lapply(reply$functions, function(f) strip_fences(f$code))
+      names(files) <- sub("\\(.*", "", vapply(reply$functions, function(f) f$name, ""))
+      replace_all(current, files[names(files) %in% planned])
+    },
+    problems_in = function(files) files_problems(files, plan),
+    failure = "The AI could not write usable code.", tries = tries
+  )
 }
 
 replace_all <- function(x, new) {

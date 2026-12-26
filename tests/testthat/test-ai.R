@@ -29,3 +29,27 @@ test_that("other errors are passed on at once", {
   expect_error(ask_ai(chat, "hello", type = NULL), "HTTP 401")
   expect_length(chat$log$prompts, 1)
 })
+
+test_that("the last try starts from a clean conversation", {
+  cleared <- 0
+  chat <- fake_chat(list("bad", "bad", "good"))
+  chat$set_turns <- function(turns) cleared <<- cleared + 1
+  got <- ask_until_usable(
+    chat, "the task", NULL, read = identity,
+    problems_in = function(x) if (x == "bad") "it is bad", failure = "Gave up."
+  )
+  expect_equal(got, "good")
+  expect_equal(cleared, 1)
+  expect_match(chat$log$prompts[2], "it is bad")
+  expect_equal(chat$log$prompts[3], "the task")
+})
+
+test_that("giving up says what was wrong last", {
+  expect_error(
+    ask_until_usable(
+      fake_chat(list("a", "b", "c")), "x", NULL, read = identity,
+      problems_in = function(x) paste("problem", x), failure = "Gave up."
+    ),
+    "problem c"
+  )
+})

@@ -25,14 +25,14 @@ test_that("a reused function that does not exist is sent back, then refused", {
   got <- ask(bad, plan_reply(), con = con)
   expect_match(got$log$prompts[3], "careless::made_up", fixed = TRUE)
   expect_equal(got$plan$functions[[1]]$uses, list("careless::longstring"))
-  expect_error(ask(bad, bad, con = con), "careless::made_up")
+  expect_error(ask(bad, bad, bad, con = con), "careless::made_up")
 })
 
 test_that("a comparison with a function that does not exist is refused", {
   bad <- plan_reply(checks = list(list(
     fun = "flag_careless", kind = "match", against = "difR::nope", description = "x"
   )))
-  expect_error(ask(bad, bad, con = local_toy_kb()), "difR::nope")
+  expect_error(ask(bad, bad, bad, con = local_toy_kb()), "difR::nope")
 })
 
 test_that("checking a function against something the plan reuses is circular", {
@@ -40,23 +40,23 @@ test_that("checking a function against something the plan reuses is circular", {
     fun = "flag_careless", kind = "match", against = "careless::longstring",
     description = "x"
   )))
-  expect_error(ask(bad, bad, con = local_toy_kb()), "circular")
+  expect_error(ask(bad, bad, bad, con = local_toy_kb()), "circular")
 })
 
 test_that("every function must say how it treats missing data, and be checked", {
   con <- local_toy_kb()
   silent <- with_function(missing = " ")
-  expect_error(ask(silent, silent, con = con), "missing data")
+  expect_error(ask(silent, silent, silent, con = con), "missing data")
   unchecked <- plan_reply()
   unchecked$checks <- list()
-  expect_error(ask(unchecked, unchecked, con = con), "no check")
+  expect_error(ask(unchecked, unchecked, unchecked, con = con), "no check")
 })
 
 test_that("names that are taken or not allowed are refused", {
   con <- local_toy_kb()
   for (name in c("zoo", "ZOO", "stats", "bad_name", "../x")) {
     bad <- plan_reply(name = name)
-    expect_error(ask(bad, bad, con = con), "name", info = name)
+    expect_error(ask(bad, bad, bad, con = con), "name", info = name)
   }
 })
 
@@ -66,7 +66,7 @@ test_that("the name of a package made earlier is refused", {
   dir.create(made, recursive = TRUE)
   write_marker(made, name = "flagcare", status = "draft")
   expect_error(
-    ask(plan_reply(), plan_reply(), con = local_toy_kb()), "already taken"
+    ask(plan_reply(), plan_reply(), plan_reply(), con = local_toy_kb()), "already taken"
   )
 })
 
@@ -75,7 +75,7 @@ test_that("installed functions outside the psychometric set may be reused", {
   fine <- with_function(uses = list("stats::mahalanobis"))
   expect_no_error(ask(fine, con = con))
   bad <- with_function(uses = list("stats::not_there"))
-  expect_error(ask(bad, bad, con = con), "stats::not_there")
+  expect_error(ask(bad, bad, bad, con = con), "stats::not_there")
 })
 
 test_that("a vague request gets a question and nothing else", {

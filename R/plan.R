@@ -187,20 +187,14 @@ plan_package <- function(description, chat = NULL, con = NULL) {
   }
 
   candidates <- describe_candidates(c(description, unlist(look$queries)), con)
-  ask <- prompt("plan.md", candidates = candidates)
-  for (attempt in 1:2) {
-    plan <- tidy_plan(ask_ai(chat, ask, plan_type()))
-    problems <- plan_problems(plan, con)
-    if (length(problems) == 0) return(add_reference(new_plan(plan, description), con))
-    ask <- paste0(
-      "That plan cannot be used:\n", paste("-", problems, collapse = "\n"),
-      "\nGive the whole plan again with these problems fixed."
-    )
-  }
-  abort_with(
-    "The AI could not produce a usable plan.", problems,
-    i = "Try again, or describe the package in more detail."
+  plan <- ask_until_usable(
+    chat, prompt("plan.md", candidates = candidates), plan_type(),
+    read = tidy_plan,
+    problems_in = function(plan) plan_problems(plan, con),
+    failure = "The AI could not produce a usable plan.",
+    hint = c(i = "Try again, or describe the package in more detail.")
   )
+  add_reference(new_plan(plan, description), con)
 }
 
 new_plan <- function(plan, description) {

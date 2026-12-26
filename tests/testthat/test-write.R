@@ -66,7 +66,7 @@ test_that("code that strays from the plan is sent back once, then refused", {
     "flag_careless" = sub("flag_careless <-", "other <-", base_code, fixed = TRUE)
   )
   for (reason in names(bad)) {
-    chat <- fake_chat(list(flag_reply(bad[[reason]]), flag_reply(bad[[reason]])))
+    chat <- fake_chat(rep(list(flag_reply(bad[[reason]])), 3))
     expect_error(
       write_package(base_plan(), chat, withr::local_tempdir()), reason,
       fixed = TRUE, info = reason
@@ -77,7 +77,7 @@ test_that("code that strays from the plan is sent back once, then refused", {
 test_that("code that drops a planned reuse is refused", {
   plan <- toy_plan()
   plan$functions[[1]]$uses <- list("psych::alpha", "stats::median")
-  chat <- fake_chat(list(flag_reply(), flag_reply()))
+  chat <- fake_chat(rep(list(flag_reply()), 3))
   expect_error(
     write_package(plan, chat, withr::local_tempdir()),
     "plan reuses psych::alpha", fixed = TRUE

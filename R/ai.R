@@ -79,3 +79,26 @@ ask_ai <- function(chat, ask, type) {
     conditionMessage(reply), i = "Check your internet connection, or try again later."
   )
 }
+
+# Ask until the reply has no problems. The first correction continues the
+# conversation; the last try starts it afresh, which clears up odd replies.
+# `read` turns the reply into the value wanted, and `problems_in` lists what is
+# wrong with it, in words the AI can act on.
+ask_until_usable <- function(chat, ask, type, read, problems_in, failure,
+                             hint = character(), tries = 3) {
+  first <- ask
+  for (attempt in seq_len(tries)) {
+    if (attempt == 3) {
+      chat$set_turns(list())
+      ask <- first
+    }
+    value <- read(ask_ai(chat, ask, type))
+    problems <- problems_in(value)
+    if (length(problems) == 0) return(value)
+    ask <- paste0(
+      "That cannot be used:\n", paste("-", problems, collapse = "\n"),
+      "\nGive the complete reply again with these problems fixed."
+    )
+  }
+  abort_with(failure, problems, hint)
+}
