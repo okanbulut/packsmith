@@ -1,0 +1,120 @@
+name,area,synonyms
+item_response_theory,Item response theory,item response theory|item response model|latent trait model|IRT
+rasch_model,Item response theory,rasch model|rasch analysis|rasch measurement|one parameter logistic|1PL
+two_parameter_logistic,Item response theory,two parameter logistic|2 parameter logistic|birnbaum model|2PL
+three_parameter_logistic,Item response theory,three parameter logistic|3 parameter logistic|four parameter logistic|3PL|4PL
+graded_response_model,Item response theory,graded response|GRM
+partial_credit_model,Item response theory,partial credit|PCM|GPCM
+rating_scale_model,Item response theory,rating scale model|andrich model
+nominal_response_model,Item response theory,nominal response|nominal categories model|NRM
+multidimensional_irt,Item response theory,multidimensional item response|multidimensional irt|MIRT|M2PL
+testlet_model,Item response theory,testlet
+mokken_scaling,Item response theory,mokken|monotone homogeneity|scalability coefficient
+nonparametric_irt,Item response theory,nonparametric item response|nonparametric irt|kernel smoothing item
+many_facet_rasch,Item response theory,many facet|many faceted|multi facet rasch|MFRM
+explanatory_irt,Item response theory,explanatory item response|linear logistic test model|LLTM
+item_fit,Item response theory,item fit|infit|outfit
+person_fit,Item response theory,person fit|aberrant response
+ability_estimation,Item response theory,ability estimat|person parameter|plausible value|factor score estimates from item
+item_information,Item response theory,item information|test information|information function
+item_characteristic_curve,Item response theory,item characteristic curve|item characteristic function|item response function|option characteristic curve|ICCs for items
+response_time_model,Item response theory,response time model|lognormal response time|speed accuracy
+local_dependence,Item response theory,local dependence|local independence|local item dependence|yen's Q3
+wright_map,Item response theory,wright map|item person map|person item map
+forced_choice_irt,Item response theory,forced choice|thurstonian irt|thurstonian item response
+unfolding_model,Item response theory,unfolding model|generalized graded unfolding|GGUM
+correspondence_analysis,Correspondence analysis and optimal scaling,correspondence analysis
+multiple_correspondence_analysis,Correspondence analysis and optimal scaling,multiple correspondence|homogeneity analysis|MCA
+optimal_scaling,Correspondence analysis and optimal scaling,optimal scaling|nonlinear principal component|categorical principal component|princals
+exploratory_factor_analysis,Factor analysis,exploratory factor analysis|exploratory factor analyses|principal axis factor|EFA
+confirmatory_factor_analysis,Factor analysis,confirmatory factor analysis|confirmatory factor analyses|CFA
+principal_component_analysis,Factor analysis,principal component analysis|principal components analysis|PCA
+number_of_factors,Factor analysis,number of factors|parallel analysis|scree plot|minimum average partial
+factor_rotation,Factor analysis,factor rotation|varimax|oblimin|promax|rotation of factor loading|geomin
+bifactor_model,Factor analysis,bifactor|bi factor|schmid leiman
+factor_scores,Factor analysis,factor score
+polychoric_correlation,Factor analysis,polychoric|tetrachoric|polyserial
+sampling_adequacy,Factor analysis,sampling adequacy|kaiser meyer olkin|test of sphericity|KMO
+factor_congruence,Factor analysis,factor congruence|congruence coefficient|tucker's congruence|procrustes rotation
+structural_equation_model,Structural equation models,structural equation
+path_analysis,Structural equation models,path analysis|path diagram|path model
+mediation_analysis,Structural equation models,mediation|indirect effect
+latent_growth_model,Structural equation models,latent growth|growth curve model|latent change score
+measurement_invariance,Structural equation models,measurement invariance|measurement equivalence|factorial invariance|scalar invariance|metric invariance
+sem_fit_indices,Structural equation models,fit indices|fit index|RMSEA|SRMR
+modification_indices,Structural equation models,modification index|modification indices|lagrange multiplier test
+partial_least_squares_sem,Structural equation models,partial least squares path|PLS SEM|partial least squares structural
+multidimensional_scaling,Multidimensional scaling,multidimensional scaling|MDS|smacof
+multidimensional_unfolding,Multidimensional scaling,multidimensional unfolding|metric unfolding|unfolding analysis
+individual_differences_scaling,Multidimensional scaling,individual differences scaling|INDSCAL|IDIOSCAL
+classical_item_analysis,Classical test theory,item analysis|item analyses|classical test theory|CTT
+item_difficulty,Classical test theory,item difficulty|proportion correct|item easiness
+item_discrimination,Classical test theory,item discrimination|item total correlation|point biserial|discrimination index
+distractor_analysis,Classical test theory,distractor
+standard_error_of_measurement,Classical test theory,standard error of measurement|standard errors of measurement|CSEM
+test_scoring,Classical test theory,score a test|scoring key|answer key|test scoring|sum score|scale scores
+attenuation_correction,Classical test theory,correction for attenuation|disattenuat
+norming,Classical test theory,norm table|normative data|percentile norm|test norms
+standard_setting,Classical test theory,standard setting|angoff|cut score|cutscore
+classification_accuracy,Classical test theory,classification accuracy|classification consistency|decision consistency|decision accuracy
+missing_item_responses,Classical test theory,missing item|missing responses|omitted responses|not reached item
+knowledge_space_theory,Knowledge structures,knowledge space
+knowledge_structure,Knowledge structures,knowledge structure|basic local independence|BLIM
+item_tree_analysis,Knowledge structures,item tree analysis|quasi order|surmise relation
+latent_class_analysis,Latent class and profile analysis,latent class|LCA
+latent_profile_analysis,Latent class and profile analysis,latent profile|LPA
+latent_transition_analysis,Latent class and profile analysis,latent transition|latent markov|hidden markov
+mixture_irt,Latent class and profile analysis,mixture item response|mixture irt|mixed rasch|rasch mixture
+class_enumeration,Latent class and profile analysis,number of classes|number of latent classes|class enumeration
+bradley_terry,Paired comparisons and rankings,bradley terry
+thurstone_scaling,Paired comparisons and rankings,thurstone model|thurstone scaling|case v scaling|law of comparative judgment
+paired_comparison,Paired comparisons and rankings,paired comparison|pairwise comparison|comparative judgement
+ranking_model,Paired comparisons and rankings,plackett luce|ranking data|rank ordered data
+network_estimation,Network psychometrics,gaussian graphical model|network estimation|ising model|partial correlation network|psychological network
+network_centrality,Network psychometrics,centrality|bridge expected influence
+network_stability,Network psychometrics,network stability|bootstrapped network|edge weight accuracy
+network_comparison,Network psychometrics,network comparison
+exploratory_graph_analysis,Network psychometrics,exploratory graph analysis|EGA|unique variable analysis
+bayesian_irt,Bayesian psychometrics,bayesian item response|bayesian irt|bayesian rasch
+bayesian_sem,Bayesian psychometrics,bayesian structural equation|bayesian confirmatory factor|bayesian latent variable
+bayesian_factor_analysis,Bayesian psychometrics,bayesian exploratory factor|bayesian factor analysis
+bayesian_reliability,Bayesian psychometrics,bayesian reliability|bayesian estimates of reliability
+differential_item_functioning,Differential item functioning,differential item functioning|item bias|DIF
+mantel_haenszel_dif,Differential item functioning,mantel haenszel
+logistic_regression_dif,Differential item functioning,logistic regression dif|logistic dif|swaminathan
+sibtest,Differential item functioning,SIBTEST|simultaneous item bias
+lord_raju_dif,Differential item functioning,lord's chi|raju's area|area between item characteristic
+standardization_dif,Differential item functioning,standardization dif|standardized p difference|dorans
+differential_test_functioning,Differential item functioning,differential test functioning|DTF
+dif_purification,Differential item functioning,item purification|anchor selection|anchor item
+linear_equating,Linking and equating,linear equating|mean equating|tucker equating|levine equating
+equipercentile_equating,Linking and equating,equipercentile
+kernel_equating,Linking and equating,kernel equating
+irt_linking,Linking and equating,stocking lord|haebara|mean sigma|mean mean|scale linking|irt linking|linking method|true score equating
+test_equating,Linking and equating,test equating|score equating|equating function|observed score equating
+vertical_scaling,Linking and equating,vertical scaling|vertical scale|concurrent calibration
+computerized_adaptive_testing,Adaptive testing,adaptive test|CAT
+item_selection_rule,Adaptive testing,next item|item selection|maximum fisher information|shadow test
+item_exposure,Adaptive testing,exposure control|exposure rate|sympson hetter|item exposure
+multistage_testing,Adaptive testing,multistage test|multi stage test|MST
+test_assembly,Adaptive testing,test assembly|parallel forms assembly|item pool|item bank
+cognitive_diagnosis_model,Cognitive diagnosis,cognitive diagnos|diagnostic classification|CDM|DCM
+dina_model,Cognitive diagnosis,DINA|DINO|deterministic input
+gdina_model,Cognitive diagnosis,GDINA|G DINA|generalized dina
+q_matrix,Cognitive diagnosis,Q matrix|Q matrices|qmatrix
+attribute_mastery,Cognitive diagnosis,attribute profile|attribute mastery|skill mastery|attribute pattern
+cronbach_alpha,Reliability,cronbach|coefficient alpha|guttman's lambda|KR20|KR 20
+coefficient_omega,Reliability,coefficient omega|mcdonald's omega|omega hierarchical|omega total|composite reliability
+split_half_reliability,Reliability,split half|spearman brown
+interrater_agreement,Reliability,interrater|inter rater|cohen's kappa|fleiss|krippendorff|intercoder|rater agreement
+intraclass_correlation,Reliability,intraclass correlation|intra class correlation
+generalizability_theory,Reliability,generalizability theory|generalizability stud|generalizability coefficient|D stud
+irt_reliability,Reliability,marginal reliability|empirical reliability|person separation|separation reliability|test reliability
+test_retest_reliability,Reliability,test retest
+careless_responding,Careless responding,careless|insufficient effort|inattentive respon|random responding
+long_string_index,Careless responding,long string|longstring|longest string|straightlin|straight lin
+multivariate_outlier_index,Careless responding,mahalanobis
+response_consistency_index,Careless responding,even odd consistency|psychometric synonym|psychometric antonym|intra individual response variability
+response_style,Careless responding,response style|acquiescence|extreme respon|social desirability
+rapid_guessing,Careless responding,rapid guess|response time effort|response time threshold
+answer_copying,Careless responding,answer copying|answer similarity|test collusion|cheating|preknowledge
