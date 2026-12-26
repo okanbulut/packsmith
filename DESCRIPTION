@@ -1,0 +1,31 @@
+Package: packsmith
+Title: Build R Packages on Demand from a Psychometric Knowledge Base
+Version: 0.1.0
+Authors@R: 
+    person("packsmith", "authors", role = c("aut", "cre"), email = "maintainer@example.org")
+Description: Describe the analysis you need in plain language and get a
+    documented, tested R package. Existing functions are found in a searchable
+    knowledge base of psychometric packages on CRAN, new functions are written
+    by an AI model of your choice, and each result is labelled by the evidence
+    behind its numbers.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: 
+    R (>= 4.3)
+Imports: 
+    callr,
+    cli,
+    DBI,
+    ellmer (>= 0.5.0),
+    jsonlite,
+    rcmdcheck,
+    roxygen2,
+    RSQLite,
+    testthat (>= 3.0.0),
+    tools,
+    utils,
+    xml2
+Suggests: 
+    pkgload,
+    withr
+Config/testthat/edition: 3
