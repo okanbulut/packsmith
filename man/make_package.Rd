@@ -35,13 +35,16 @@ Every function gets one label for the evidence behind its numbers:
 * `failed`: a check did not pass. Either the code or the check is wrong, so do
   not rely on the function until you have looked at both.
 
-The checks are written by a separate AI conversation that never sees the code.
-If one fails, it is reworked once without showing what the code returned, and
-any correction is reported. Labels describe tests on small examples. They are
-not a substitute for your own judgement about the method.
+Every check in the plan must pass for `matched` or `recovered`. The checks are
+written by a separate AI conversation that never sees the code. If one
+disagrees with the code, it is reworked once without showing what the code
+returned, and it may not be made less strict. One that crashes before comparing
+anything may be mended up to three times. Corrections are shown, and noted
+beside the label. Labels describe tests on small examples. They are not a
+substitute for your own judgement about the method.
 
-Code that deletes files, runs system commands or uses the internet is shown to
-you before it runs. Generated code runs in a separate R process with a time
+Code that deletes or writes files, runs system commands or uses the internet is
+shown to you before it runs. Generated code runs in a separate R process with a time
 limit and without your keys. This limits accidents, but it is not a security
 sandbox.
 }

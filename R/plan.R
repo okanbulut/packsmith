@@ -72,7 +72,7 @@ function_exists <- function(ids, con) {
   known[!known] <- vapply(ids[!known], function(id) {
     part <- split_ids(id)
     !is.na(part$name) && nzchar(system.file(package = part$package)) &&
-      part$name %in% getNamespaceExports(part$package)
+      part$name %in% exports(part$package)
   }, logical(1))
   known
 }

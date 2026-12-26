@@ -35,13 +35,16 @@ install_from_cran <- function(packages) {
 #' * `failed`: a check did not pass. Either the code or the check is wrong, so do
 #'   not rely on the function until you have looked at both.
 #'
-#' The checks are written by a separate AI conversation that never sees the code.
-#' If one fails, it is reworked once without showing what the code returned, and
-#' any correction is reported. Labels describe tests on small examples. They are
-#' not a substitute for your own judgement about the method.
+#' Every check in the plan must pass for `matched` or `recovered`. The checks are
+#' written by a separate AI conversation that never sees the code. If one
+#' disagrees with the code, it is reworked once without showing what the code
+#' returned, and it may not be made less strict. One that crashes before comparing
+#' anything may be mended up to three times. Corrections are shown, and noted
+#' beside the label. Labels describe tests on small examples. They are not a
+#' substitute for your own judgement about the method.
 #'
-#' Code that deletes files, runs system commands or uses the internet is shown to
-#' you before it runs. Generated code runs in a separate R process with a time
+#' Code that deletes or writes files, runs system commands or uses the internet is
+#' shown to you before it runs. Generated code runs in a separate R process with a time
 #' limit and without your keys. This limits accidents, but it is not a security
 #' sandbox.
 #'
@@ -98,6 +101,7 @@ make_package <- function(description, chat = NULL, ask = interactive()) {
   evidence <- label_evidence(plan, results)
   write_marker(
     path, status = "draft", evidence = as.list(evidence),
+    remarks = evidence_remarks(plan, results),
     errors = as.list(results$errors), corrected_checks = results$revised,
     repairs = results$repairs %||% 0
   )
@@ -156,19 +160,22 @@ get_missing <- function(packages, ask) {
   ))
 }
 
-# Shows risky code once, and remembers what was accepted for later repairs.
+# Shows risky code before it runs. A yes covers exactly the code that was scanned:
+# if any of it changes, the question is asked again.
 approver <- function(ask) {
-  accepted <- character()
+  accepted <- list()
   function(findings) {
-    key <- paste(findings$file, findings$call)
-    new <- !key %in% accepted
-    if (!any(new)) return(TRUE)
+    code <- attr(findings, "scanned")
+    if (any(vapply(accepted, identical, NA, code))) return(TRUE)
     if (!ask) return(FALSE)
     cat("\nThis code does things you should know about:\n")
-    cat(sprintf("  %s, line %s: %s() %s\n", findings$file[new], findings$line[new],
-                findings$call[new], findings$reason[new]), sep = "")
+    cat(sprintf(
+      "\n  %s\n    %s\n    %s, line %s\n", findings$reason,
+      gsub("\n", "\n    ", findings$code), findings$path, findings$line
+    ), sep = "")
+    cat("\n")
     if (choose("Run it?", c("yes", "no")) == "no") return(FALSE)
-    accepted <<- c(accepted, key)
+    accepted <<- c(accepted, list(code))
     TRUE
   }
 }
@@ -183,7 +190,10 @@ evidence_meaning <- c(
 report <- function(plan, evidence, results, started, path) {
   escape <- function(x) gsub("}", "}}", gsub("{", "{{", x, fixed = TRUE), fixed = TRUE)
   symbol <- c(matched = "v", recovered = "v", unverified = "!", failed = "x")
+  remarks <- evidence_remarks(plan, results)
   lines <- paste0(names(evidence), "(): ", evidence, ", ", evidence_meaning[evidence])
+  with <- names(evidence) %in% names(remarks)
+  lines[with] <- paste0(lines[with], " (", unlist(remarks[names(evidence)[with]]), ")")
   names(lines) <- symbol[evidence]
   minutes <- as.numeric(difftime(Sys.time(), started, units = "mins"))
   cli::cli_inform(c("", paste0("{.strong ", plan$name, "} took ",
@@ -199,11 +209,17 @@ report <- function(plan, evidence, results, started, path) {
                            checks in {.path {file.path(path, 'tests', 'testthat')}}
                            before you rely on this."))
   }
+  for (fun in names(evidence)) {
+    for (part in unconfirmed(plan, fun)) {
+      cli::cli_inform(c("!" = paste0("Nothing confirms this part of ", fun, "(): ", escape(part))))
+    }
+  }
   for (i in seq_len(nrow(results$revised))) {
     cli::cli_inform(c(i = paste0(
-      "One check was corrected after it first failed (",
+      "A check was corrected after it first failed (",
       escape(results$revised$file[i]), "): ", escape(results$revised$mistake[i])
     )))
+    cli::cli_verbatim(changed_lines(results$revised$before[i], results$revised$after[i]))
   }
   cli::cli_inform(c(
     "",
@@ -211,4 +227,15 @@ report <- function(plan, evidence, results, started, path) {
     " " = "Keep it: {.code keep_package(\"{plan$name}\")}",
     " " = "Drop it: {.code drop_package(\"{plan$name}\")}"
   ))
+}
+
+# The lines that differ between two versions of a check.
+changed_lines <- function(before, after, most = 12) {
+  lines <- lapply(c(before, after), function(x) trimws(strsplit(x, "\n", fixed = TRUE)[[1]]))
+  out <- c(
+    paste("  before:", setdiff(lines[[1]], lines[[2]]), recycle0 = TRUE),
+    paste("  after: ", setdiff(lines[[2]], lines[[1]]), recycle0 = TRUE)
+  )
+  if (length(out) > most) out <- c(out[seq_len(most)], "  (more changes are in the package's .packsmith file)")
+  out
 }

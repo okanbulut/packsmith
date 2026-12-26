@@ -16,7 +16,8 @@ Rules:
   treatment of missing responses.
 - Write roxygen2 comments for each planned function: a title, a short
   description, `@param` for every argument, `@return`, `@examples` and `@export`.
-  Name the method, and cite a source with `@references` only if you are certain
+  Use no other tags apart from `@details`, `@references`, `@seealso` and `@noRd`,
+  and no inline R code. Name the method, and cite a source with `@references` only if you are certain
   that it exists.
 - Examples must run on their own in under 5 seconds with small simulated data.
   Call reused packages with `package::function()` there too.
@@ -26,6 +27,8 @@ Rules:
   they already do. You may also call other exported functions of those same
   packages where they are needed, for example to prepare the input. Use no other
   packages apart from R's own.
+- The functions named in `against` are used to check your numbers independently.
+  Never call them.
 - Check the input briefly at the start, for the mistakes a researcher is likely
   to make, and stop with a message that they can act on. Accept a data frame wherever a matrix is expected. Keep row and column
   names where they are useful.

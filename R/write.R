@@ -24,8 +24,22 @@ planned_comparisons <- function(plan) {
   unique(as.character(unlist(lapply(plan$checks, function(check) check$against))))
 }
 
+# Read from the installed files, because R keeps using the old version of a package
+# that was updated after it was loaded.
 exports <- function(package) {
-  tryCatch(getNamespaceExports(package), error = function(e) character())
+  loaded <- function() tryCatch(getNamespaceExports(package), error = function(e) character())
+  home <- system.file(package = package)
+  file <- file.path(home, "Meta", "nsInfo.rds")
+  if (!nzchar(home) || !file.exists(file)) return(loaded())
+  tryCatch({
+    info <- readRDS(file)
+    found <- c(info$exports, names(info$exports), info$exportMethods)
+    if (length(info$exportPatterns)) {
+      defined <- names(readRDS(file.path(home, "R", paste0(package, ".rdx")))$variables)
+      found <- c(found, unlist(lapply(info$exportPatterns, grep, defined, value = TRUE)))
+    }
+    setdiff(unique(unname(found)), "")
+  }, error = function(e) loaded())
 }
 
 # Packages the plan needs that are not installed. Stops if an installed package
@@ -113,7 +127,33 @@ code_problems <- function(name, code, plan) {
       add("%s() uses %s, which is not in the plan.", name, id)
     }
   }
+  for (id in planned_comparisons(plan)) {
+    part <- split_ids(id)
+    plain <- part$package %in% base_packages() && part$name %in% names_called(parsed)
+    if (plain || id %in% paste0(used$package, "::", used$name)) {
+      add("%s() uses %s, but its numbers are compared with that function, so it must be independent of it.", name, id)
+    }
+  }
+  tags <- scan_help(strsplit(code, "\n", fixed = TRUE)[[1]])
+  tags <- tags[tags$reason == "may run code while the help page is made", ]
+  for (tag in unique(tags$call)) {
+    add("The help comments of %s() use %s, which can run code. Leave it out.", name, tag)
+  }
   problems
+}
+
+# Names of the functions that code calls, or hands to lapply() and the like.
+names_called <- function(e) {
+  if (is.expression(e) || is.pairlist(e)) return(unlist(lapply(as.list(e), names_called)))
+  if (!is.call(e)) return(character())
+  own <- if (is.symbol(e[[1]])) as.character(e[[1]]) else character()
+  passed <- if (length(own) && own %in% indirect_calls) {
+    as.character(Filter(is.symbol, as.list(e)[-1]))
+  }
+  if (length(own) && own %in% c("::", ":::")) return(character())
+  c(own, passed, unlist(lapply(as.list(e), function(x) {
+    if (missing(x)) character() else names_called(x)
+  })))
 }
 
 files_problems <- function(files, plan) {
@@ -178,7 +218,7 @@ write_description <- function(path, plan, imports) {
   )
   fields <- c(
     Package = plan$name,
-    Title = plan$title,
+    Title = squish(plan$title),
     Version = "0.0.1",
     "Authors@R" = paste(format(author, style = "R"), collapse = "\n    "),
     Description = paste0(
@@ -217,7 +257,9 @@ write_package <- function(plan, chat, dir) {
       i = "Remove it with {.code drop_package(\"{plan$name}\")} or choose another name."
     ))
   }
-  ask <- prompt("code.md", plan = plan_as_text(plan), help = help_as_text(plan))
+  ask <- prompt(
+    "code.md", plan = plan_as_text(plan), help = help_as_text(plan, planned_uses(plan))
+  )
   files <- ask_for_code(chat, ask, plan)
 
   dir.create(file.path(path, "R"), recursive = TRUE)

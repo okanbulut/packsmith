@@ -79,3 +79,23 @@ test_that("downloads that fail are reported by name and returned as NULL", {
   expect_named(got, c("good", "bad"))
   expect_null(got$bad)
 })
+
+test_that("missing help pages are tried again, and too many of them stop the build", {
+  chosen <- paste0("p", 1:20)
+  tries <- 0
+  flaky <- function(always) function(urls, ...) {
+    tries <<- tries + 1
+    out <- as.list(urls)
+    out[names(urls) %in% (if (tries == 1) c("p1", "p2", always) else always)] <- list(NULL)
+    out
+  }
+  local_mocked_bindings(fetch_all = flaky("p9"))
+  pages <- fetch_help_pages(chosen)
+  expect_length(pages, 19)
+  expect_true(all(c("p1", "p2") %in% names(pages)))
+  expect_equal(tries, 2)
+
+  tries <- 0
+  local_mocked_bindings(fetch_all = flaky(paste0("p", 1:8)))
+  expect_error(fetch_help_pages(chosen), "unchanged")
+})

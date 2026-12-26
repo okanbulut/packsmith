@@ -2,21 +2,44 @@
 
 time_limit <- function() getOption("packsmith.timeout", 120)
 
-# The user's keys and passwords are removed before generated code runs.
+secret_names <- "(KEY|TOKEN|SECRET|PASSWORD|PASSWD|_PWD|CREDENTIALS?|_PAT)"
+
+without_secrets <- function(lines) {
+  lines[!grepl(paste0("^\\s*(export\\s+)?[A-Za-z0-9_.]*", secret_names, "\\s*="),
+               lines, ignore.case = TRUE)]
+}
+
+# A copy of one of the person's settings files, without keys and passwords.
+filtered_copy <- function(candidates) {
+  found <- candidates[!is.na(candidates) & file.exists(candidates)]
+  copy <- tempfile("settings")
+  writeLines(if (length(found)) without_secrets(readLines(found[1], warn = FALSE)) else
+    character(), copy)
+  copy
+}
+
+# The user's keys and passwords are removed before generated code runs. R would
+# read them again from .Renviron, so it is given filtered copies of those files.
 child_env <- function() {
-  secret <- grep(
-    "(_API_KEY|_TOKEN|_SECRET|_PASSWORD|_PAT|_ACCESS_KEY)$",
-    names(Sys.getenv()), value = TRUE
+  secret <- grep(paste0(secret_names, "$"), names(Sys.getenv()),
+                 value = TRUE, ignore.case = TRUE)
+  site <- Sys.getenv("R_ENVIRON", file.path(R.home("etc"), "Renviron.site"))
+  user <- Sys.getenv("R_ENVIRON_USER", NA)
+  c(
+    callr::rcmd_safe_env(),
+    stats::setNames(rep(NA_character_, length(secret)), secret),
+    R_ENVIRON = filtered_copy(site),
+    R_ENVIRON_USER = filtered_copy(if (is.na(user)) c(".Renviron", "~/.Renviron") else user)
   )
-  c(callr::rcmd_safe_env(), stats::setNames(rep(NA_character_, length(secret)), secret))
 }
 
 # Run a function in a separate R process with a time limit. This contains
-# accidents. It is not a security sandbox.
+# accidents. It is not a security sandbox. The person's .Rprofile is left out,
+# because it can set keys as well.
 run_child <- function(fun, args = list(), libpath = .libPaths(), timeout = time_limit()) {
   callr::r(
     fun, args = args, libpath = libpath, env = child_env(),
-    timeout = timeout, spinner = FALSE
+    timeout = timeout, spinner = FALSE, user_profile = FALSE
   )
 }
 
@@ -43,8 +66,8 @@ clear_to_run <- function(path, approve) {
   if (nrow(findings) == 0 || isTRUE(approve(findings))) return(invisible(TRUE))
   abort_with(
     "The code was not run, because it does things that need your approval.",
-    sprintf("%s, line %s: %s() %s.", findings$file, findings$line,
-            findings$call, findings$reason),
+    sprintf("%s, line %s: %s %s.", findings$file, findings$line,
+            findings$code, findings$reason),
     i = paste("The files are in", path)
   )
 }
@@ -66,6 +89,7 @@ install_package <- function(path, lib) {
   out <- callr::rcmd(
     "INSTALL", c("--no-test-load", paste0("--library=", lib), path),
     libpath = c(lib, .libPaths()), env = child_env(), timeout = time_limit(),
+    user_profile = FALSE,
     fail_on_status = FALSE, spinner = FALSE
   )
   if (out$status != 0) {
@@ -85,7 +109,10 @@ no_results <- function() {
   )
 }
 
-no_revisions <- function() data.frame(file = character(), mistake = character())
+no_revisions <- function() {
+  data.frame(file = character(), mistake = character(), before = character(),
+             after = character())
+}
 
 run_check_files <- function(path, name, lib) {
   dir <- file.path(path, "tests", "testthat")
@@ -129,16 +156,30 @@ run_check_files <- function(path, name, lib) {
 }
 
 run_package_check <- function(path) {
+  old <- options(callr.user_profile = FALSE)
+  on.exit(options(old))
   out <- rcmdcheck::rcmdcheck(
     path, args = c("--no-manual", "--no-tests"), build_args = "--no-manual",
     quiet = TRUE, error_on = "never", timeout = time_limit(),
-    env = c(child_env(), "_R_CHECK_FORCE_SUGGESTS_" = "false")
+    env = c(child_env(), "_R_CHECK_FORCE_SUGGESTS_" = "false", LANGUAGE = "en")
   )
   real <- function(x) x[!grepl(about_the_computer, x)]
   list(
-    errors = c(real(out$errors), if (isTRUE(out$timeout)) too_slow("R's package check")),
+    errors = c(
+      real(out$errors), missing_functions(out$notes),
+      if (isTRUE(out$timeout)) too_slow("R's package check")
+    ),
     warnings = real(out$warnings)
   )
+}
+
+# R only notes calls to functions that do not exist, but they are errors.
+missing_functions <- function(notes) {
+  pattern <- "no visible global function definition for .([A-Za-z0-9._]+)"
+  text <- paste(notes, collapse = "\n")
+  found <- regmatches(text, gregexpr(pattern, text))[[1]]
+  names <- setdiff(sub(pattern, "\\1", found), unlist(lapply(base_packages(), exports)))
+  if (length(names)) sprintf("The code calls %s(), which does not exist.", names)
 }
 
 # Document, install and check a package. `approve` is asked first about any
@@ -177,20 +218,43 @@ run_checks <- function(path, approve = refuse_risky, full = TRUE) {
 
 # One label per planned function. Only a check that ran, passed and was not
 # skipped counts as evidence, and any failure outweighs everything else.
+# One label per function. Every check that was planned must have passed.
 label_evidence <- function(plan, results) {
   tests <- results$results
+  fun_of <- vapply(plan$checks, function(check) check$fun, "")
+  kinds <- vapply(plan$checks, function(check) check$kind, "")
   label <- function(fun) {
     mine <- tests[tests$fun %in% fun, ]
     if (!results$ran || any(mine$failed > 0)) return("failed")
     good <- mine$which[mine$passed > 0 & mine$skipped == 0]
-    kinds <- vapply(plan$checks, function(check) check$kind, "")
-    proven <- kinds[suppressWarnings(as.integer(setdiff(good, "missing")))]
-    if ("match" %in% proven) "matched"
-    else if ("recover" %in% proven) "recovered"
-    else "unverified"
+    planned <- which(fun_of == fun & kinds != "none")
+    if (length(planned) == 0 || !all(as.character(planned) %in% good)) "unverified"
+    else if ("match" %in% kinds[planned]) "matched"
+    else "recovered"
   }
   names <- vapply(plan$functions, function(f) f$name, "")
   vapply(stats::setNames(names, names), label, "")
+}
+
+# The parts of a function that the plan says nothing can confirm.
+unconfirmed <- function(plan, fun) {
+  open <- Filter(function(check) check$fun == fun && check$kind == "none", plan$checks)
+  vapply(open, function(check) check$description, "")
+}
+
+# What a reader should know besides the label.
+evidence_remarks <- function(plan, results) {
+  labels <- label_evidence(plan, results)
+  labels <- labels[labels %in% c("matched", "recovered")]
+  remarks <- lapply(stats::setNames(names(labels), names(labels)), function(fun) {
+    paste(c(
+      if (any(startsWith(results$revised$file, sprintf("test-%s-", fun)))) {
+        "a check was corrected"
+      },
+      if (length(unconfirmed(plan, fun))) "not all of it could be checked"
+    ), collapse = "; ")
+  })
+  Filter(nzchar, remarks)
 }
 
 # ---- Writing the checks ------------------------------------------------------
@@ -207,6 +271,35 @@ checks_type <- function() {
   )
 }
 
+# Walk through parsed code and collect what `pick` returns for each call.
+walk <- function(e, pick) {
+  if (is.expression(e) || is.pairlist(e)) e <- as.list(e)
+  own <- if (is.call(e)) list(pick(e))
+  if (!is.call(e) && !is.list(e)) return(list())
+  inner <- lapply(as.list(e), function(x) if (missing(x)) list() else walk(x, pick))
+  Filter(Negate(is.null), c(own, unlist(inner, recursive = FALSE)))
+}
+
+function_name <- function(call) sub("^.*::", "", paste(deparse(call[[1]]), collapse = ""))
+
+expectations <- function(parsed) {
+  walk(parsed, function(call) if (grepl("^expect_", function_name(call))) call)
+}
+
+# A missing value written as such, not the letters NA in a title.
+has_na <- function(parsed) {
+  is_na <- function(x) is.atomic(x) && length(x) == 1 && is.na(x) && !is.nan(x)
+  length(walk(parsed, function(call) {
+    if (any(vapply(as.list(call), function(x) !missing(x) && is_na(x), NA))) TRUE
+  })) > 0
+}
+
+# These can hide a failure or replace the function being tested.
+hiding <- c(
+  "try", "tryCatch", "try_fetch", "local_mocked_bindings", "with_mocked_bindings",
+  "with_mock", "local_mock", "assignInNamespace", "assignInMyNamespace", "unlockBinding"
+)
+
 check_problems <- function(file, code, fun, against, needs_na, plan) {
   parsed <- tryCatch(parse(text = code), error = identity)
   if (inherits(parsed, "error")) {
@@ -216,17 +309,47 @@ check_problems <- function(file, code, fun, against, needs_na, plan) {
   add <- function(...) problems <<- c(problems, sprintf(...))
   words <- all.names(parsed)
   used <- used_functions(code)
-  if (!"test_that" %in% words || !any(grepl("^expect_", words))) {
+  is_test <- vapply(as.list(parsed), function(e) {
+    is.call(e) && function_name(e) == "test_that"
+  }, NA)
+  if (length(expectations(parsed[is_test])) == 0) {
     add("%s has no test_that() block with an expectation.", file)
+  }
+  if (length(expectations(parsed[!is_test]))) {
+    add("%s has an expectation outside test_that(), where a failure would be lost.", file)
+  }
+  for (name in intersect(hiding, words)) {
+    add("%s uses %s(), which can hide a failure.", file, name)
+  }
+  empty <- Filter(function(call) {
+    length(all.names(call)) == length(all.names(call[[1]])) ||
+      (length(call) > 2 && identical(call[[2]], call[[3]]))
+  }, expectations(parsed))
+  if (length(empty)) {
+    add("%s has an expectation that is always true: %s.", file, deparse(empty[[1]])[1])
+  }
+  planned <- vapply(plan$functions, function(f) f$name, "")
+  replaced <- unlist(walk(parsed, function(call) {
+    if (!function_name(call) %in% c("<-", "=", "<<-") || length(call) < 3) return(NULL)
+    value <- call[[3]]
+    new_function <- is.symbol(value) ||
+      (is.call(value) && function_name(value) %in% c("function", "::"))
+    name <- paste(deparse(call[[2]]), collapse = "")
+    if (new_function && name %in% planned) name
+  }))
+  for (name in replaced) {
+    add("%s defines %s() itself instead of testing the package's function.", file, name)
+  }
+  risky <- scan_text(strsplit(code, "\n", fixed = TRUE)[[1]])
+  for (i in seq_len(nrow(risky))) {
+    add("%s must not contain %s: it %s.", file, risky$code[i], risky$reason[i])
   }
   if (!fun %in% words) add("%s never calls %s().", file, fun)
   if (any(grepl("^skip", words))) add("%s skips a test.", file)
   if (!is.null(against) && !against %in% paste0(used$package, "::", used$name)) {
     add("%s does not compare with %s().", file, against)
   }
-  if (needs_na && !grepl("\\bNA(_[a-z]+_)?\\b", paste(deparse(parsed), collapse = " "))) {
-    add("%s does not use any NA.", file)
-  }
+  if (needs_na && !has_na(parsed)) add("%s does not use any NA.", file)
   # A reused package may prepare the data, but its answer proves nothing.
   reused <- planned_uses(plan)
   for (package in setdiff(used$package, c(
@@ -321,8 +444,55 @@ recheck_type <- function() {
   )))
 }
 
-count_expectations <- function(code) {
-  sum(grepl("^expect_", all.names(parse(text = code))))
+# Whether a reworked check asks for less than the original did. A wrong expected
+# value may be corrected, but every kind of expectation must stay, and tolerances
+# and bounds may not widen.
+is_looser <- function(new, old) {
+  new <- parse(text = new)
+  old <- parse(text = old)
+  kinds <- function(code) vapply(expectations(code), function_name, "")
+  lost <- vapply(unique(kinds(old)), function(k) sum(kinds(new) == k) < sum(kinds(old) == k), NA)
+  if (any(lost)) return(TRUE)
+
+  text <- function(x) vapply(x, function(e) paste(deparse(e), collapse = " "), "")
+  # expect_true() can hold any claim, so it must stay as it was.
+  claims <- function(code) text(Filter(function(call) {
+    function_name(call) %in% c("expect_true", "expect_false")
+  }, expectations(code)))
+  if (!all(claims(old) %in% claims(new))) return(TRUE)
+
+  # Limits as numbers where they are written as numbers, else as text that must
+  # not change, together with the lines that define the names in it.
+  widened <- function(limits, sign, default = NULL) {
+    number <- function(e) {
+      if (length(all.vars(e))) NA_real_ else tryCatch(as.numeric(eval(e, baseenv())), error = function(err) NA_real_)
+    }
+    was <- limits(old)
+    now <- limits(new)
+    was_number <- vapply(was, number, 0)
+    now_number <- vapply(now, number, 0)
+    known <- c(was_number[!is.na(was_number)], default)
+    written <- now_number[!is.na(now_number)]
+    if (length(known) && any(sign * written > max(sign * known))) return(TRUE)
+    named <- now[is.na(now_number)]
+    if (!all(text(named) %in% text(was))) return(TRUE)
+    defined <- function(code) sort(text(walk(code, function(call) {
+      if (function_name(call) %in% c("<-", "=") &&
+          any(all.vars(call[[2]]) %in% unlist(lapply(named, all.vars)))) call
+    })))
+    !identical(defined(new), defined(old))
+  }
+  tolerances <- function(code) walk(code, function(call) call$tolerance)
+  bounds <- function(functions) function(code) {
+    Filter(Negate(is.null), lapply(Filter(function(call) {
+      function_name(call) %in% functions && length(call) > 2
+    }, expectations(code)), function(call) call[[3]]))
+  }
+  widened(tolerances, 1, testthat::testthat_tolerance()) ||
+    (length(bounds(c("expect_lt", "expect_lte"))(old)) &&
+       widened(bounds(c("expect_lt", "expect_lte")), 1)) ||
+    (length(bounds(c("expect_gt", "expect_gte"))(old)) &&
+       widened(bounds(c("expect_gt", "expect_gte")), -1))
 }
 
 # A failing check may itself be wrong. Have it reworked once, in a conversation
@@ -330,14 +500,21 @@ count_expectations <- function(code) {
 # corrected but not bent to fit. Every correction is recorded in `revised`.
 recheck <- function(path, plan, results, chat, approve = refuse_risky, full = TRUE) {
   again <- which(results$results$failed > 0)
+  spent <- character()
   for (round in 1:3) {
     if (length(again) == 0) break
     before <- results$revised
+    tests <- results$results[again, ]
+    disagreed <- !nzchar(tests$crash)
+    spent <- c(spent, check_file(tests$fun, tests$which)[disagreed])
     results <- recheck_once(path, plan, results, again, chat, approve, full)
     if (nrow(results$revised) == nrow(before)) break
     # A check that disagreed gets one chance. One that crashed before comparing
     # anything has shown nothing yet, so it may be mended further.
-    again <- which(nzchar(results$results$crash))
+    again <- which(
+      nzchar(results$results$crash) &
+        !check_file(results$results$fun, results$results$which) %in% spent
+    )
   }
   results
 }
@@ -377,16 +554,26 @@ recheck_once <- function(path, plan, results, rows, chat, approve, full) {
     problems <- check_problems(
       new$file, corrected, failed$fun[i], against, failed$which[i] == "missing", plan
     )
-    # Correcting a check must not make it test less.
-    if (length(problems) || count_expectations(corrected) < count_expectations(code[i])) next
+    if (length(problems) || is_looser(corrected, code[[i]])) next
     writeLines(corrected, file.path(dir, new$file), useBytes = TRUE)
-    revised <- rbind(revised, data.frame(file = new$file, mistake = new$mistake))
+    revised <- rbind(revised, data.frame(
+      file = new$file, mistake = new$mistake, before = code[[i]], after = corrected
+    ))
   }
   if (nrow(revised) == 0) return(results)
   revised <- rbind(results$revised, revised)
   results <- run_checks(path, approve, full)
   results$revised <- revised
   results
+}
+
+# Compares two outcomes: not running is worst, then errors, failures, warnings.
+is_worse <- function(a, b) {
+  trouble <- function(x) {
+    c(!x$ran, length(x$errors), sum(x$results$failed > 0), length(x$warnings))
+  }
+  change <- trouble(a) - trouble(b)
+  any(change != 0) && change[change != 0][1] > 0
 }
 
 problems_as_text <- function(results) {
@@ -405,13 +592,14 @@ repair_package <- function(path, plan, results, chat, max = 3,
                            approve = refuse_risky, full = TRUE) {
   results$repairs <- 0
   revised <- results$revised
+  best <- list(files = read_code(path), results = results)
   while (results$repairs < max && nzchar(problems_as_text(results))) {
     current <- read_code(path)
     ask <- prompt("repair.md", problems = problems_as_text(results))
     files <- tryCatch(ask_for_code(chat, ask, plan, current, tries = 2), error = identity)
     repairs <- results$repairs + 1
     if (inherits(files, "error")) {
-      results$errors <- c(results$errors, conditionMessage(files))
+      cli::cli_inform(c("!" = "The AI could not repair this."))
       results$repairs <- repairs
       break
     }
@@ -421,6 +609,16 @@ repair_package <- function(path, plan, results, chat, max = 3,
     results <- run_checks(path, approve, full)
     results$repairs <- repairs
     results$revised <- revised
+    if (!is_worse(results, best$results)) best <- list(files = files, results = results)
+  }
+  if (is_worse(results, best$results)) {
+    write_code(path, best$files)
+    write_description(path, plan, imports_of(best$files))
+    clear_to_run(path, approve)
+    document_package(path)
+    repairs <- results$repairs
+    results <- best$results
+    results$repairs <- repairs
   }
   results
 }

@@ -72,9 +72,7 @@ kb_build <- function(path = kb_path()) {
   packages$psychometric <- as.integer(packages$name %in% chosen)
 
   cli::cli_progress_step("Downloading help pages for {length(chosen)} packages")
-  urls <- sprintf("%s/web/packages/%s/refman/%s.html", cran_mirror, chosen, chosen)
-  pages <- fetch_all(stats::setNames(urls, chosen))
-  pages <- pages[lengths(pages) > 0]
+  pages <- fetch_help_pages(chosen)
 
   cli::cli_progress_step("Reading {length(pages)} help pages")
   functions <- do.call(rbind, Map(read_help_page, pages, names(pages)))
@@ -95,4 +93,26 @@ kb_build <- function(path = kb_path()) {
   DBI::dbDisconnect(con)
   file.rename(fresh, path)
   invisible(path)
+}
+
+# A page that fails is tried once more. If more than a few still fail, stop: a
+# partial knowledge base must not replace a good one.
+fetch_help_pages <- function(packages, allowed = 5) {
+  urls <- sprintf("%s/web/packages/%s/refman/%s.html", cran_mirror, packages, packages)
+  names(urls) <- packages
+  pages <- fetch_all(urls)
+  missing <- lengths(pages) == 0
+  if (any(missing)) {
+    pages[missing] <- fetch_all(urls[missing])
+    missing <- lengths(pages) == 0
+  }
+  if (sum(missing) > allowed) {
+    cli::cli_abort(c(
+      "{sum(missing)} of {length(packages)} help pages could not be downloaded, so
+       the knowledge base was not built.",
+      i = "Check your internet connection and try again. Any existing knowledge
+           base is unchanged."
+    ))
+  }
+  pages[!missing]
 }

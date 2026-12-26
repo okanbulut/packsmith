@@ -36,5 +36,8 @@ Rules:
   not mention.
 - Use `set.seed()` before random numbers. Each entry must finish in under 20
   seconds.
-- Never skip a test. Do not read or write files or use the internet.
+- Put every expectation inside `test_that()`. Do not use `try()`, `tryCatch()` or
+  mocking, and do not define a function that the package provides.
+- Never skip a test. Do not read, write or delete files or use the internet. To
+  test a plot, open `grDevices::pdf(NULL)` first.
 - Test that numbers are right, not merely that something was returned.

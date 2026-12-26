@@ -136,3 +136,51 @@ test_that("the author can be set and is otherwise a placeholder", {
   path <- write_package(base_plan(), fake_chat(list(flag_reply())), withr::local_tempdir())
   expect_match(description_of(path)[["Authors@R"]], "ada@example.com")
 })
+
+test_that("code that calls the function it is compared with is refused", {
+  plan <- base_plan()
+  plan$checks <- list(list(fun = "flag_careless", kind = "match", against = "stats::median"))
+  expect_match(files_problems(list(flag_careless = base_code), plan), "independent")
+  plain <- sub("stats::median", "median", base_code, fixed = TRUE)
+  expect_match(files_problems(list(flag_careless = plain), plan), "independent")
+  plan$checks[[1]]$against <- "stats::sd"
+  expect_length(files_problems(list(flag_careless = base_code), plan), 0)
+})
+
+test_that("the author of the code does not see help for the comparison", {
+  plan <- base_plan()
+  plan$checks <- list(list(fun = "flag_careless", kind = "match", against = "careless::longstring"))
+  plan$help <- list("careless::longstring" = "Title: Secret comparison")
+  chat <- fake_chat(list(flag_reply()))
+  write_package(plan, chat, withr::local_tempdir())
+  expect_no_match(chat$log$prompts, "Secret comparison")
+})
+
+test_that("help comments that run code are sent back", {
+  tagged <- sub("#' @export", "#' @eval f()", base_code, fixed = TRUE)
+  tagged <- c("#' @eval f()", base_code)
+  expect_match(files_problems(list(flag_careless = tagged), base_plan()), "@eval")
+})
+
+test_that("an updated package is recognised without restarting R", {
+  lib <- withr::local_tempdir()
+  withr::local_libpaths(lib, action = "prefix")
+  make <- function(version, name) {
+    path <- file.path(withr::local_tempdir(), "updated")
+    dir.create(file.path(path, "R"), recursive = TRUE)
+    writeLines(c("Package: updated", paste("Version:", version), "Title: X", "Description: X.",
+                 "License: GPL-3", "Author: X", "Maintainer: X <x@example.org>"),
+               file.path(path, "DESCRIPTION"))
+    writeLines(sprintf("export(%s)", name), file.path(path, "NAMESPACE"))
+    writeLines(sprintf("%s <- function() 1", name), file.path(path, "R", "a.R"))
+    install_package(path, lib)
+  }
+  make("1.0", "old_name")
+  loadNamespace("updated")
+  withr::defer(unloadNamespace("updated"))
+  expect_equal(exports("updated"), "old_name")
+  make("2.0", "new_name")
+  expect_equal(exports("updated"), "new_name")
+  expect_true(all(c("sd", "median") %in% exports("stats")))
+  expect_true("mean" %in% exports("base"))
+})

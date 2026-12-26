@@ -168,7 +168,7 @@ test_that("missing packages are installed only after a yes", {
 test_that("risky code is shown, and runs only if accepted", {
   local_home()
   touched <- withr::local_tempfile()
-  body <- sprintf("{ file.create('%s'); unlink('no-such-file'); mean(x, na.rm = TRUE) }", touched)
+  body <- sprintf("{ file.create('%s'); unlink('no-such-file'); sum(x, na.rm = TRUE) / sum(!is.na(x)) }", touched)
   replies <- function() list(
     look_reply("mean"), average_plan(), average_code(body), average_checks()
   )
@@ -219,11 +219,30 @@ test_that("corrected checks are reported", {
   utils::capture.output(
     said <- testthat::capture_messages(make_package("Average scores", chat, ask = FALSE))
   )
-  expect_match(paste(said, collapse = ""), "I mistyped a score.")
-  expect_equal(my_packages()$evidence, "average: matched")
+  said <- paste(said, collapse = "")
+  expect_match(said, "I mistyped a score.")
+  expect_match(said, "before:.*1, 2, 7.*after:.*1, 2, 6")
+  expect_equal(my_packages()$evidence, "average: matched (a check was corrected)")
 })
 
 test_that("a question that nobody can answer stops instead of waiting forever", {
   skip_if(interactive())
   expect_error(choose("Build this?", c("yes", "no")), "ask = FALSE")
+})
+
+test_that("a yes covers only the code that was shown", {
+  file <- withr::local_tempfile(fileext = ".R", lines = "f <- function() unlink('scratch')")
+  asked <- local_answers("yes", "no")
+  approve <- approver(TRUE)
+  shown <- utils::capture.output(first <- approve(scan_code(file)))
+  expect_true(first)
+  expect_match(paste(shown, collapse = " "), "unlink('scratch')", fixed = TRUE)
+  expect_match(paste(shown, collapse = " "), dirname(file), fixed = TRUE)
+  expect_true(approve(scan_code(file)))
+  expect_length(asked$questions, 1)
+
+  writeLines("f <- function() unlink('~', recursive = TRUE)", file)
+  utils::capture.output(second <- approve(scan_code(file)))
+  expect_false(second)
+  expect_length(asked$questions, 2)
 })

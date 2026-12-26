@@ -19,7 +19,11 @@ find_made <- function(name) {
   path[[1]]
 }
 
-is_kept <- function(path) dirname(path) == kept_dir()
+# Two spellings of one folder must count as the same.
+is_kept <- function(path) {
+  identical(read_marker(path)$status, "kept") ||
+    normalizePath(dirname(path), "/", FALSE) == normalizePath(kept_dir(), "/", FALSE)
+}
 
 # Installing or loading a package runs its code, so a package whose build was
 # stopped, perhaps because its code was refused, must not get that far.
@@ -39,19 +43,23 @@ forget_loaded <- function(name) {
 
 #' The packages you have made
 #'
-#' @return A data frame with each package's `name`, `title`, `status` (`draft`
-#'   or `kept`), the `evidence` behind each function's numbers, and when it was
+#' @return A data frame with each package's `name`, `title`, `status` (`draft`,
+#'   `kept`, or `unfinished` if the build was stopped), the `evidence` behind each function's numbers, and when it was
 #'   `created`. See [make_package()] for what the evidence labels mean.
 #' @export
 my_packages <- function() {
   rows <- lapply(made_here(), function(path) {
     marker <- read_marker(path)
     evidence <- unlist(marker$evidence)
+    noted <- vapply(names(evidence), function(fun) {
+      remark <- marker$remarks[[fun]]
+      if (is.null(remark)) "" else paste0(" (", remark, ")")
+    }, "")
     data.frame(
       name = marker$name,
       title = marker$title %||% "",
       status = marker$status %||% "draft",
-      evidence = paste0(names(evidence), ": ", evidence, recycle0 = TRUE) |>
+      evidence = paste0(names(evidence), ": ", evidence, noted, recycle0 = TRUE) |>
         paste(collapse = ", "),
       created = marker$created %||% ""
     )

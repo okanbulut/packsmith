@@ -123,3 +123,12 @@ test_that("rebuilding the knowledge base can bring kept packages back", {
   kb_add_kept(con)
   expect_true(kb_has("toypkg::average", con))
 })
+
+test_that("a kept package is recognised however its folder is written", {
+  local_draft()
+  keep_package("toypkg")
+  # R rewrites paths when it lists them, as it does with "~" and on Windows.
+  local_mocked_bindings(kept_dir = function() paste0(packsmith_dir("kept"), "/"))
+  expect_error(drop_package("toypkg"), "ask = FALSE")
+  expect_equal(my_packages()$status, "kept")
+})

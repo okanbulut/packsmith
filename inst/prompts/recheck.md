@@ -16,8 +16,9 @@ Help for the existing functions the tests compare with:
 
 Rework each expected value from the plan, step by step, from the data in the
 test. Look for slips in arithmetic or counting, a misreading of the plan, a wrong
-element taken from a result, a comparison of two different definitions, or a
-tolerance that sampling error alone would exceed.
+element taken from a result, or a comparison of two different definitions or
+scales. Never make a test less strict: keep every kind of expectation, and do not
+raise a tolerance or widen a bound. Such a change is refused.
 
 Return a file only if you find a definite mistake in it. Say what the mistake was
 in `mistake`, in one plain sentence, and give the complete corrected code. Correct
