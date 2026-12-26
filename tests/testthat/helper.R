@@ -116,3 +116,34 @@ plan_reply <- function(...) {
     ))
   ), list(...))
 }
+
+# A tiny real package on disk: one function, and the given check files.
+local_toy_package <- function(code, checks = list(), env = parent.frame()) {
+  dir <- withr::local_tempdir(.local_envir = env)
+  path <- file.path(dir, "toypkg")
+  plan <- structure(list(
+    name = "toypkg", title = "Toy Package", description = "Average scores.",
+    functions = list(list(
+      name = "average", purpose = "Averages scores.",
+      arguments = list(list(name = "x", description = "Scores.")),
+      returns = "One number.", missing = "Missing scores are dropped.",
+      uses = list()
+    )),
+    checks = list(list(fun = "average", kind = "match", against = "base::mean",
+                       description = "Equal to base::mean.")),
+    help = list(), packages = data.frame(name = character(), license = character())
+  ), class = "packsmith_plan")
+  header <- c("#' Average", "#' @param x Scores.", "#' @return One number.", "#' @export")
+  dir.create(file.path(path, "R"), recursive = TRUE)
+  write_code(path, list(average = paste(c(header, code), collapse = "\n")))
+  write_description(path, plan, character())
+  write_marker(path, name = "toypkg", title = "Toy Package", status = "draft")
+  tests <- file.path(path, "tests", "testthat")
+  dir.create(tests, recursive = TRUE)
+  for (file in names(checks)) writeLines(checks[[file]], file.path(tests, file))
+  list(path = path, plan = plan)
+}
+
+code_reply <- function(code, name) {
+  list(functions = list(list(name = name, code = paste(code, collapse = "\n"))))
+}

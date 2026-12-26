@@ -1,0 +1,39 @@
+Write tests that confirm the numbers produced by an R package. The code has not
+been shown to you on purpose: the tests must come from the plan alone, so that
+they can catch mistakes in the code. They cannot be changed later.
+
+<plan>
+{{plan}}
+</plan>
+
+The checks to write, by number:
+
+{{checks}}
+
+Help for the existing functions to compare with:
+
+{{help}}
+
+Rules:
+
+- `checks`: give one entry for each numbered check above, with testthat code
+  containing one or more `test_that()` blocks.
+  - For a `match` check, call both the package's function and the function named
+    in `against`, written as `package::function()`, on the same data, and compare
+    the numbers. Take care that both use the same definition, scale and
+    direction, and that you extract the right part of each result.
+  - For a `recover` check, simulate data from known values, with enough data that
+    the true values must be recovered, and allow for sampling error with a
+    tolerance that a wrong method would fail. Or use a small case that you have
+    worked out by hand, and show the working in a comment.
+- `missing`: give one entry for every function in the plan. Put `NA` in the data
+  and test that the function treats it exactly as the plan says.
+- Call the package's own functions by name, without `library()`. Call everything
+  outside base R and testthat as `package::function()`.
+- Rely only on what the plan promises: the arguments, the returned value and the
+  names it states. Do not test messages word for word, or anything the plan does
+  not mention.
+- Use `set.seed()` before random numbers. Each entry must finish in under 20
+  seconds.
+- Never skip a test. Do not read or write files or use the internet.
+- Test that numbers are right, not merely that something was returned.

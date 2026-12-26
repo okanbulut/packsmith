@@ -1,0 +1,334 @@
+# ---- Running generated code --------------------------------------------------
+
+time_limit <- function() getOption("packsmith.timeout", 120)
+
+# The user's keys and passwords are removed before generated code runs.
+child_env <- function() {
+  secret <- grep(
+    "(_API_KEY|_TOKEN|_SECRET|_PASSWORD|_PAT|_ACCESS_KEY)$",
+    names(Sys.getenv()), value = TRUE
+  )
+  c(callr::rcmd_safe_env(), stats::setNames(rep(NA_character_, length(secret)), secret))
+}
+
+# Run a function in a separate R process with a time limit. This contains
+# accidents. It is not a security sandbox.
+run_child <- function(fun, args = list(), libpath = .libPaths()) {
+  callr::r(
+    fun, args = args, libpath = libpath, env = child_env(),
+    timeout = time_limit(), spinner = FALSE
+  )
+}
+
+too_slow <- function(what) {
+  sprintf("%s did not finish within %s seconds.", what, time_limit())
+}
+
+# The message of an error from a child process, without callr's wrapping.
+child_message <- function(e, what) {
+  if (inherits(e, "callr_timeout_error")) return(too_slow(what))
+  cause <- e
+  while (!is.null(cause$parent)) cause <- cause$parent
+  paste0(what, " failed: ", conditionMessage(cause))
+}
+
+refuse_risky <- function(findings) FALSE
+
+# Every route to running generated code passes through here.
+clear_to_run <- function(path, approve) {
+  files <- list.files(
+    file.path(path, c("R", "tests")), "\\.[Rr]$", recursive = TRUE, full.names = TRUE
+  )
+  findings <- scan_code(files)
+  if (nrow(findings) == 0 || isTRUE(approve(findings))) return(invisible(TRUE))
+  abort_with(
+    "The code was not run, because it does things that need your approval.",
+    sprintf("%s, line %s: %s() %s.", findings$file, findings$line,
+            findings$call, findings$reason),
+    i = paste("The files are in", path)
+  )
+}
+
+# ---- Checking a package ------------------------------------------------------
+
+# Warnings about the computer rather than the package.
+about_the_computer <- "Setting LC_|setlocale|cannot be honored|qpdf|pdflatex|inconsolata|unable to verify current time"
+
+document_package <- function(path) {
+  run_child(function(path) {
+    suppressMessages(utils::capture.output(roxygen2::roxygenise(path)))
+    NULL
+  }, list(path = path))
+}
+
+install_package <- function(path, lib) {
+  dir.create(lib, recursive = TRUE, showWarnings = FALSE)
+  out <- callr::rcmd(
+    "INSTALL", c("--no-test-load", paste0("--library=", lib), path),
+    libpath = c(lib, .libPaths()), env = child_env(), timeout = time_limit(),
+    fail_on_status = FALSE, spinner = FALSE
+  )
+  if (out$status != 0) {
+    stop(paste(utils::tail(strsplit(out$stderr, "\n")[[1]], 15), collapse = "\n"),
+         call. = FALSE)
+  }
+}
+
+# "test-flag_careless-2.R" is check 2 of the plan, for flag_careless().
+# "test-flag_careless-missing.R" is its missing-data test.
+check_file <- function(fun, which) sprintf("test-%s-%s.R", fun, which)
+
+no_results <- function() {
+  data.frame(
+    fun = character(), which = character(), passed = integer(), failed = integer(),
+    skipped = integer(), message = character()
+  )
+}
+
+run_check_files <- function(path, name, lib) {
+  dir <- file.path(path, "tests", "testthat")
+  files <- list.files(dir, "^test-.*\\.R$")
+  if (length(files) == 0) return(no_results())
+  tests <- run_child(function(dir, name) {
+    out <- testthat::test_dir(
+      dir, package = name, load_package = "installed", reporter = "silent",
+      stop_on_failure = FALSE
+    )
+    lapply(out, function(test) list(
+      file = test$file,
+      name = test$test,
+      type = vapply(test$results, function(r) class(r)[1], ""),
+      message = vapply(test$results, conditionMessage, "")
+    ))
+  }, list(dir = dir, name = name), libpath = c(lib, .libPaths()))
+
+  rows <- lapply(files, function(file) {
+    mine <- Filter(function(test) basename(test$file) == file, tests)
+    type <- unlist(lapply(mine, `[[`, "type"))
+    bad <- c("expectation_failure", "expectation_error")
+    messages <- unlist(lapply(mine, function(test) {
+      failed <- test$type %in% bad
+      if (any(failed)) paste0(test$name, ": ", test$message[failed])
+    }))
+    part <- regmatches(file, regexec("^test-(.*)-(missing|[0-9]+)\\.R$", file))[[1]]
+    data.frame(
+      fun = part[2], which = part[3],
+      passed = sum(type == "expectation_success"), failed = sum(type %in% bad),
+      skipped = sum(type == "expectation_skip"),
+      message = paste(messages, collapse = "\n")
+    )
+  })
+  do.call(rbind, rows)
+}
+
+run_package_check <- function(path) {
+  out <- rcmdcheck::rcmdcheck(
+    path, args = c("--no-manual", "--no-tests"), build_args = "--no-manual",
+    quiet = TRUE, error_on = "never", timeout = time_limit(),
+    env = c(child_env(), "_R_CHECK_FORCE_SUGGESTS_" = "false")
+  )
+  real <- function(x) x[!grepl(about_the_computer, x)]
+  list(
+    errors = c(real(out$errors), if (isTRUE(out$timeout)) too_slow("R's package check")),
+    warnings = real(out$warnings)
+  )
+}
+
+# Document, install and check a package. `approve` is asked first about any
+# risky code. `full = FALSE` leaves out R's own package check.
+run_checks <- function(path, approve = refuse_risky, full = TRUE) {
+  clear_to_run(path, approve)
+  out <- list(errors = character(), warnings = character(),
+              results = no_results(), ran = FALSE)
+  attempt <- function(code, what) {
+    tryCatch(code, error = function(e) {
+      out$errors <<- c(out$errors, child_message(e, what))
+      NULL
+    })
+  }
+
+  lib <- tempfile("checklib")
+  on.exit(unlink(lib, recursive = TRUE))
+  name <- read.dcf(file.path(path, "DESCRIPTION"), "Package")[[1]]
+  attempt(document_package(path), "Loading the package")
+  if (length(out$errors)) return(out)
+  attempt(install_package(path, lib), "Installing the package")
+  if (length(out$errors)) return(out)
+
+  results <- attempt(run_check_files(path, name, lib), "Checking the numbers")
+  if (!is.null(results)) {
+    out$results <- results
+    out$ran <- TRUE
+  }
+  if (full) {
+    check <- attempt(run_package_check(path), "R's package check")
+    out$errors <- c(out$errors, check$errors)
+    out$warnings <- check$warnings
+  }
+  out
+}
+
+# One label per planned function. Only a check that ran, passed and was not
+# skipped counts as evidence, and any failure outweighs everything else.
+label_evidence <- function(plan, results) {
+  tests <- results$results
+  label <- function(fun) {
+    mine <- tests[tests$fun %in% fun, ]
+    if (!results$ran || any(mine$failed > 0)) return("failed")
+    good <- mine$which[mine$passed > 0 & mine$skipped == 0]
+    kinds <- vapply(plan$checks, function(check) check$kind, "")
+    proven <- kinds[suppressWarnings(as.integer(setdiff(good, "missing")))]
+    if ("match" %in% proven) "matched"
+    else if ("recover" %in% proven) "recovered"
+    else "unverified"
+  }
+  names <- vapply(plan$functions, function(f) f$name, "")
+  vapply(stats::setNames(names, names), label, "")
+}
+
+# ---- Writing the checks ------------------------------------------------------
+
+checks_type <- function() {
+  code <- ellmer::type_string("testthat code, without code fences.")
+  ellmer::type_object(
+    checks = ellmer::type_array(ellmer::type_object(
+      number = ellmer::type_integer("Number of the check in the list."), code = code
+    )),
+    missing = ellmer::type_array(ellmer::type_object(
+      fun = ellmer::type_string("Name of the function."), code = code
+    ))
+  )
+}
+
+check_problems <- function(file, code, fun, against, needs_na, allowed) {
+  parsed <- tryCatch(parse(text = code), error = identity)
+  if (inherits(parsed, "error")) {
+    return(sprintf("%s is not valid R: %s", file, conditionMessage(parsed)))
+  }
+  problems <- character()
+  add <- function(...) problems <<- c(problems, sprintf(...))
+  words <- all.names(parsed)
+  used <- used_functions(code)
+  if (!"test_that" %in% words || !any(grepl("^expect_", words))) {
+    add("%s has no test_that() block with an expectation.", file)
+  }
+  if (!fun %in% words) add("%s never calls %s().", file, fun)
+  if (any(grepl("^skip", words))) add("%s skips a test.", file)
+  if (!is.null(against) && !against %in% paste0(used$package, "::", used$name)) {
+    add("%s does not compare with %s().", file, against)
+  }
+  if (needs_na && !grepl("\\bNA(_[a-z]+_)?\\b", paste(deparse(parsed), collapse = " "))) {
+    add("%s does not use any NA.", file)
+  }
+  for (package in setdiff(used$package, allowed)) {
+    add("%s uses the package %s, which is not part of the plan.", file, package)
+  }
+  problems
+}
+
+# Write the check files in a new conversation that sees the plan, never the code.
+write_checks <- function(plan, chat, path) {
+  chat <- fresh_chat(chat)
+  wanted <- which(vapply(plan$checks, function(check) check$kind != "none", NA))
+  functions <- vapply(plan$functions, function(f) f$name, "")
+  numbered <- vapply(wanted, function(i) {
+    check <- plan$checks[[i]]
+    paste0(
+      i, ". ", check$fun, "() - ", check$kind,
+      if (!is.null(check$against)) paste0(" against ", check$against, "()"),
+      ": ", check$description
+    )
+  }, "")
+  allowed <- c(
+    base_packages(), "testthat", plan$name, split_ids(planned_comparisons(plan))$package
+  )
+  ask <- prompt(
+    "checks.md", plan = plan_as_text(plan),
+    checks = if (length(wanted)) paste(numbered, collapse = "\n") else "(none)",
+    help = help_as_text(plan, planned_comparisons(plan))
+  )
+
+  for (attempt in 1:2) {
+    reply <- chat$chat_structured(ask, type = checks_type(), convert = FALSE)
+    code_for <- function(entries, field, value) {
+      hit <- Filter(function(x) identical(as.character(x[[field]]), as.character(value)), entries)
+      if (length(hit)) strip_fences(hit[[1]]$code)
+    }
+    files <- list()
+    problems <- character()
+    collect <- function(file, code, fun, against, needs_na) {
+      if (is.null(code)) {
+        problems <<- c(problems, sprintf("%s is missing.", file))
+      } else {
+        files[[file]] <<- code
+        problems <<- c(problems, check_problems(file, code, fun, against, needs_na, allowed))
+      }
+    }
+    for (i in wanted) {
+      check <- plan$checks[[i]]
+      collect(check_file(check$fun, i), code_for(reply$checks, "number", i),
+              check$fun, check$against, FALSE)
+    }
+    for (fun in functions) {
+      code <- code_for(lapply(reply$missing, function(x) {
+        x$fun <- sub("\\(.*", "", x$fun)
+        x
+      }), "fun", fun)
+      collect(check_file(fun, "missing"), code, fun, NULL, TRUE)
+    }
+    if (length(problems) == 0) break
+    ask <- paste0(
+      "Those tests cannot be used:\n", paste("-", problems, collapse = "\n"),
+      "\nGive all of them again with these problems fixed."
+    )
+  }
+  if (length(problems)) {
+    abort_with("The AI could not write usable checks for the numbers.", problems)
+  }
+
+  dir <- file.path(path, "tests", "testthat")
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  for (file in names(files)) {
+    writeLines(files[[file]], file.path(dir, file), useBytes = TRUE)
+  }
+  writeLines(
+    c("library(testthat)", sprintf("library(%s)", plan$name), "",
+      sprintf("test_check(\"%s\")", plan$name)),
+    file.path(path, "tests", "testthat.R")
+  )
+  invisible(path)
+}
+
+# ---- Repairing ---------------------------------------------------------------
+
+problems_as_text <- function(results) {
+  failed <- results$results[results$results$failed > 0, ]
+  clip <- function(x) substr(x, 1, 3000)
+  paste(c(
+    if (length(results$errors)) paste0("Error: ", clip(results$errors)),
+    if (nrow(failed)) paste0("Failed check for ", failed$fun, "():\n", clip(failed$message)),
+    if (length(results$warnings)) paste0("Warning: ", clip(results$warnings))
+  ), collapse = "\n\n")
+}
+
+# Ask for better code until the checks pass, at most `max` times. Only the code
+# changes. The checks stay as they were first written.
+repair_package <- function(path, plan, results, chat, max = 3,
+                           approve = refuse_risky, full = TRUE) {
+  results$repairs <- 0
+  while (results$repairs < max && nzchar(problems_as_text(results))) {
+    ask <- prompt("repair.md", problems = problems_as_text(results))
+    files <- tryCatch(ask_for_code(chat, ask, plan), error = identity)
+    repairs <- results$repairs + 1
+    if (inherits(files, "error")) {
+      results$errors <- c(results$errors, conditionMessage(files))
+      results$repairs <- repairs
+      break
+    }
+    write_code(path, files)
+    write_description(path, plan, imports_of(files))
+    results <- run_checks(path, approve, full)
+    results$repairs <- repairs
+  }
+  results
+}

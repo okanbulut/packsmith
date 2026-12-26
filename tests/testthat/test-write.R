@@ -22,15 +22,13 @@ base_code <- c(
   "  runs > stats::median(runs)", "}"
 )
 
-code_reply <- function(code = base_code, name = "flag_careless") {
-  list(functions = list(list(name = name, code = paste(code, collapse = "\n"))))
-}
+flag_reply <- function(code = base_code) code_reply(code, "flag_careless")
 
 description_of <- function(path) read.dcf(file.path(path, "DESCRIPTION"))[1, ]
 
 test_that("a package is written with its code, description and marker", {
   dir <- withr::local_tempdir()
-  path <- write_package(base_plan(), fake_chat(list(code_reply())), dir)
+  path <- write_package(base_plan(), fake_chat(list(flag_reply())), dir)
   expect_equal(basename(path), "flagcare")
   expect_equal(readLines(file.path(path, "R", "flag_careless.R")), base_code)
   d <- description_of(path)
@@ -48,7 +46,7 @@ test_that("reusing a GPL package makes the new package GPL-3", {
   plan <- toy_plan()
   plan$functions[[1]]$uses <- list("psych::alpha")
   code <- sub("stats::median(runs)", "psych::alpha(x)$total[[1]]", base_code, fixed = TRUE)
-  path <- write_package(plan, fake_chat(list(code_reply(code))), withr::local_tempdir())
+  path <- write_package(plan, fake_chat(list(flag_reply(code))), withr::local_tempdir())
   d <- description_of(path)
   expect_equal(d[["License"]], "GPL-3")
   expect_equal(d[["Imports"]], "psych")
@@ -56,7 +54,7 @@ test_that("reusing a GPL package makes the new package GPL-3", {
 
 test_that("code that strays from the plan is sent back once, then refused", {
   stray <- sub("stats::median", "psych::alpha", base_code, fixed = TRUE)
-  chat <- fake_chat(list(code_reply(stray), code_reply()))
+  chat <- fake_chat(list(flag_reply(stray), flag_reply()))
   write_package(base_plan(), chat, withr::local_tempdir())
   expect_match(chat$log$prompts[2], "psych::alpha", fixed = TRUE)
 
@@ -68,7 +66,7 @@ test_that("code that strays from the plan is sent back once, then refused", {
     "flag_careless" = sub("flag_careless <-", "other <-", base_code, fixed = TRUE)
   )
   for (reason in names(bad)) {
-    chat <- fake_chat(list(code_reply(bad[[reason]]), code_reply(bad[[reason]])))
+    chat <- fake_chat(list(flag_reply(bad[[reason]]), flag_reply(bad[[reason]])))
     expect_error(
       write_package(base_plan(), chat, withr::local_tempdir()), reason,
       fixed = TRUE, info = reason
@@ -80,7 +78,7 @@ test_that("an existing folder is never overwritten", {
   dir <- withr::local_tempdir()
   dir.create(file.path(dir, "flagcare"))
   writeLines("mine", file.path(dir, "flagcare", "notes.txt"))
-  chat <- fake_chat(list(code_reply()))
+  chat <- fake_chat(list(flag_reply()))
   expect_error(write_package(base_plan(), chat, dir), "already exists")
   expect_equal(readLines(file.path(dir, "flagcare", "notes.txt")), "mine")
   expect_length(chat$log$prompts, 0)
@@ -107,11 +105,11 @@ test_that("an installed package without the planned function needs updating", {
 
 test_that("the author can be set and is otherwise a placeholder", {
   withr::local_options(packsmith.author = NULL)
-  path <- write_package(base_plan(), fake_chat(list(code_reply())), withr::local_tempdir())
+  path <- write_package(base_plan(), fake_chat(list(flag_reply())), withr::local_tempdir())
   expect_match(description_of(path)[["Authors@R"]], "example.org")
   withr::local_options(
     packsmith.author = utils::person("Ada", "Example", email = "ada@example.com")
   )
-  path <- write_package(base_plan(), fake_chat(list(code_reply())), withr::local_tempdir())
+  path <- write_package(base_plan(), fake_chat(list(flag_reply())), withr::local_tempdir())
   expect_match(description_of(path)[["Authors@R"]], "ada@example.com")
 })

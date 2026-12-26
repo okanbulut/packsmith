@@ -25,7 +25,7 @@ query_methods <- function(query, con) {
   unique(tag_methods(ask, methods)$to_id)
 }
 
-no_results <- function() {
+no_matches <- function() {
   data.frame(
     id = character(), title = character(), methods = character(),
     license = character(), url = character(), score = numeric()
@@ -56,7 +56,7 @@ kb_search <- function(query, n = 10, con = NULL) {
   }
   query <- paste(query, collapse = " ")
   words <- query_words(query)
-  if (length(words) == 0) return(no_results())
+  if (length(words) == 0) return(no_matches())
 
   text <- DBI::dbGetQuery(con, "
     SELECT id, -bm25(search, 0, ?, ?, ?) AS relevance FROM search
@@ -72,7 +72,7 @@ kb_search <- function(query, n = 10, con = NULL) {
   )
 
   found <- merge(text, linked, by = "id", all = TRUE)
-  if (nrow(found) == 0) return(no_results())
+  if (nrow(found) == 0) return(no_matches())
   found$relevance[is.na(found$relevance)] <- 0
   found$shared[is.na(found$shared)] <- 0
   best <- max(found$relevance, 1)
@@ -96,7 +96,7 @@ kb_search <- function(query, n = 10, con = NULL) {
   found <- found[order(-found$score, found$id), ]
   found$score <- round(found$score, 3)
   rownames(found) <- NULL
-  utils::head(found[names(no_results())], n)
+  utils::head(found[names(no_matches())], n)
 }
 
 split_ids <- function(ids) {
