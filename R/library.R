@@ -1,0 +1,239 @@
+draft_dir <- function() packsmith_dir("drafts")
+kept_dir <- function() packsmith_dir("kept")
+draft_library <- function() packsmith_dir("draft-library")
+
+# Folders that packsmith made, recognised by their marker file.
+made_here <- function() {
+  paths <- list.dirs(c(draft_dir(), kept_dir()), recursive = FALSE)
+  Filter(function(path) identical(read_marker(path)$name, basename(path)), paths)
+}
+
+find_made <- function(name) {
+  path <- Filter(function(path) basename(path) == name, made_here())
+  if (length(path) == 0) {
+    cli::cli_abort(c(
+      "No package called {.val {name}} was made here.",
+      i = "See {.run packsmith::my_packages()} for the ones that were."
+    ))
+  }
+  path[[1]]
+}
+
+is_kept <- function(path) dirname(path) == kept_dir()
+
+forget_loaded <- function(name) {
+  if (name %in% loadedNamespaces()) try(unloadNamespace(name), silent = TRUE)
+}
+
+#' The packages you have made
+#'
+#' @return A data frame with each package's `name`, `title`, `status` (`draft`
+#'   or `kept`), the `evidence` behind each function's numbers, and when it was
+#'   `created`. See [make_package()] for what the evidence labels mean.
+#' @export
+my_packages <- function() {
+  rows <- lapply(made_here(), function(path) {
+    marker <- read_marker(path)
+    evidence <- unlist(marker$evidence)
+    data.frame(
+      name = marker$name,
+      title = marker$title %||% "",
+      status = marker$status %||% "draft",
+      evidence = paste0(names(evidence), ": ", evidence, recycle0 = TRUE) |>
+        paste(collapse = ", "),
+      created = marker$created %||% ""
+    )
+  })
+  if (length(rows) == 0) {
+    return(data.frame(
+      name = character(), title = character(), status = character(),
+      evidence = character(), created = character()
+    ))
+  }
+  do.call(rbind, rows)
+}
+
+#' Try, keep or drop a package you made
+#'
+#' `try_package()` loads a draft so that you can use it, without adding it to
+#' your R library. `keep_package()` installs it like any other package and adds
+#' it to your knowledge base, so that later packages can build on it.
+#' `drop_package()` deletes it.
+#'
+#' @param name The package's name, as shown by [my_packages()].
+#' @param force Keep the package even though a check failed.
+#' @param ask A function that is given a question and returns `TRUE` or `FALSE`.
+#'   It is used before a kept package is deleted.
+#' @return The package's name, invisibly.
+#' @export
+#' @examples
+#' \dontrun{
+#' try_package("carelessflags")
+#' keep_package("carelessflags")
+#' }
+try_package <- function(name) {
+  path <- find_made(name)
+  if (is_kept(path)) {
+    library(name, character.only = TRUE)
+    return(invisible(name))
+  }
+  forget_loaded(name)
+  install_package(path, draft_library())
+  library(name, character.only = TRUE, lib.loc = c(draft_library(), .libPaths()))
+  invisible(name)
+}
+
+#' @rdname try_package
+#' @export
+keep_package <- function(name, force = FALSE) {
+  path <- find_made(name)
+  if (is_kept(path)) {
+    cli::cli_inform("{.pkg {name}} is already kept.")
+    return(invisible(name))
+  }
+  evidence <- unlist(read_marker(path)$evidence)
+  failed <- names(evidence)[evidence == "failed"]
+  if (length(failed) && !force) {
+    cli::cli_abort(c(
+      "{.pkg {name}} has failed checks: {.fn {failed}}.",
+      i = "Its numbers may be wrong. To keep it anyway, use
+           {.code keep_package(\"{name}\", force = TRUE)}."
+    ))
+  }
+  lib <- .libPaths()[1]
+  forget_loaded(name)
+  if (nzchar(system.file(package = name)) || file.exists(file.path(lib, name))) {
+    cli::cli_abort(c(
+      "Another package called {.pkg {name}} is already installed.",
+      i = "Nothing was changed. Remove that package first if you no longer need it."
+    ))
+  }
+
+  # A private id shows later that the installed copy is this package.
+  id <- basename(tempfile(""))
+  description <- file.path(path, "DESCRIPTION")
+  fields <- read.dcf(description, keep.white = "Authors@R")
+  write.dcf(
+    cbind(fields[, colnames(fields) != "Config/packsmith/id", drop = FALSE],
+          "Config/packsmith/id" = id),
+    description, keep.white = "Authors@R"
+  )
+  install_package(path, lib)
+
+  dir.create(kept_dir(), recursive = TRUE, showWarnings = FALSE)
+  kept <- file.path(kept_dir(), name)
+  file.rename(path, kept)
+  unlink(file.path(draft_library(), name), recursive = TRUE)
+  write_marker(kept, status = "kept", id = id, library = lib)
+  if (file.exists(kb_path())) {
+    con <- kb_open()
+    on.exit(DBI::dbDisconnect(con))
+    kb_add_made(con, kept)
+  }
+  cli::cli_inform(c(v = "Kept. Use it with {.code library({name})}."))
+  invisible(name)
+}
+
+ask_yes <- function(question) interactive() && isTRUE(utils::askYesNo(question, FALSE))
+
+#' @rdname try_package
+#' @export
+drop_package <- function(name, ask = ask_yes) {
+  path <- find_made(name)
+  if (!is_kept(path)) {
+    forget_loaded(name)
+    unlink(c(path, file.path(draft_library(), name)), recursive = TRUE)
+    cli::cli_inform(c(v = "Dropped the draft {.pkg {name}}."))
+    return(invisible(name))
+  }
+
+  if (!isTRUE(ask(paste0("Delete the kept package ", name, " and its source?")))) {
+    cli::cli_inform("{.pkg {name}} was not deleted.")
+    return(invisible(name))
+  }
+  marker <- read_marker(path)
+  installed <- file.path(marker$library, name)
+  ours <- tryCatch(
+    identical(
+      unname(read.dcf(file.path(installed, "DESCRIPTION"), "Config/packsmith/id")[1, 1]),
+      marker$id
+    ),
+    error = function(e) FALSE, warning = function(w) FALSE
+  )
+  forget_loaded(name)
+  if (ours) unlink(installed, recursive = TRUE)
+  unlink(path, recursive = TRUE)
+  if (file.exists(kb_path())) {
+    con <- kb_open()
+    on.exit(DBI::dbDisconnect(con))
+    kb_remove(con, name)
+  }
+  cli::cli_inform(c(v = "Deleted {.pkg {name}}."))
+  invisible(name)
+}
+
+# ---- Kept packages in the knowledge base -------------------------------------
+
+rd_text <- function(rd) squish(paste(unlist(rd), collapse = ""))
+
+# The help topics of a package on disk, in the layout of read_help_page().
+read_package_help <- function(path, package) {
+  rows <- lapply(tools::Rd_db(dir = path), function(rd) {
+    tags <- vapply(rd, function(x) attr(x, "Rd_tag") %||% "", "")
+    section <- function(tag) {
+      if (tag %in% tags) rd_text(rd[tags == tag][[1]]) else NA_character_
+    }
+    arguments <- NA_character_
+    if ("\\arguments" %in% tags) {
+      items <- Filter(
+        function(x) identical(attr(x, "Rd_tag"), "\\item"),
+        rd[tags == "\\arguments"][[1]]
+      )
+      arguments <- as.character(jsonlite::toJSON(stats::setNames(
+        lapply(items, function(x) rd_text(x[[2]])),
+        vapply(items, function(x) rd_text(x[[1]]), "")
+      ), auto_unbox = TRUE))
+    }
+    name <- section("\\name")
+    usage <- section("\\usage")
+    data.frame(
+      id = paste0(package, "::", name), package = package, name = name,
+      callable = callable_names(vapply(rd[tags == "\\alias"], rd_text, ""), usage),
+      title = section("\\title"), description = section("\\description"),
+      usage = usage, arguments = arguments, value = section("\\value"),
+      examples = section("\\examples"), url = NA_character_
+    )
+  })
+  out <- do.call(rbind, rows) %||% empty_functions()
+  rownames(out) <- NULL
+  out
+}
+
+kb_add_made <- function(con, path) {
+  d <- read.dcf(file.path(path, "DESCRIPTION"))[1, ]
+  package <- data.frame(
+    name = d[["Package"]], version = d[["Version"]], title = d[["Title"]],
+    description = squish(d[["Description"]]), license = d[["License"]],
+    url = NA_character_, psychometric = 1L, source = "kept"
+  )
+  imports <- if ("Imports" %in% names(d)) strsplit(d[["Imports"]], ",\\s*")[[1]]
+  package$depends <- list(setdiff(as.character(imports), base_packages()))
+  kb_fill(con, package, read_package_help(path, package$name))
+}
+
+kb_add_kept <- function(con) {
+  for (path in Filter(is_kept, made_here())) kb_add_made(con, path)
+  invisible(con)
+}
+
+kb_remove <- function(con, name) {
+  DBI::dbWithTransaction(con, {
+    ids <- DBI::dbGetQuery(con, "SELECT id FROM functions WHERE package = ?", list(name))$id
+    DBI::dbExecute(con, "DELETE FROM search WHERE id = ?", list(ids))
+    DBI::dbExecute(con, "DELETE FROM edges WHERE from_id = ? OR to_id = ?",
+                   list(c(ids, name), c(ids, name)))
+    DBI::dbExecute(con, "DELETE FROM functions WHERE package = ?", list(name))
+    DBI::dbExecute(con, "DELETE FROM packages WHERE name = ?", list(name))
+  })
+  invisible(con)
+}

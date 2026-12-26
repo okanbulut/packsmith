@@ -116,20 +116,32 @@ code_problems <- function(name, code, plan) {
 
 files_problems <- function(files, plan) {
   planned <- vapply(plan$functions, function(f) f$name, "")
+  reused <- Filter(function(id) {
+    !split_ids(id)$package %in% base_packages()
+  }, planned_uses(plan))
+  valid <- Filter(function(code) !inherits(try(parse(text = code), TRUE), "try-error"), files)
+  called <- unlist(lapply(valid, function(code) {
+    used <- used_functions(code)
+    paste0(used$package, "::", used$name)
+  }))
   c(
+    if (length(valid) == length(files)) {
+      sprintf("The plan reuses %s(), but the code does not.", setdiff(reused, called))
+    },
     sprintf("There is no code for %s().", setdiff(planned, names(files))),
     unlist(Map(function(name, code) code_problems(name, code, plan), names(files), files))
   )
 }
 
-# Ask for code, check it against the plan, and allow one correction.
-ask_for_code <- function(chat, ask, plan) {
+# Ask for code, check it against the plan, and allow one correction. `current`
+# holds the code so far, for functions the AI leaves unchanged.
+ask_for_code <- function(chat, ask, plan, current = list()) {
   for (attempt in 1:2) {
     reply <- chat$chat_structured(ask, type = code_type(), convert = FALSE)
     files <- lapply(reply$functions, function(f) strip_fences(f$code))
     names(files) <- sub("\\(.*", "", vapply(reply$functions, function(f) f$name, ""))
     planned <- vapply(plan$functions, function(f) f$name, "")
-    files <- files[names(files) %in% planned]
+    files <- replace_all(current, files[names(files) %in% planned])
     problems <- files_problems(files, plan)
     if (length(problems) == 0) return(files)
     ask <- paste0(
@@ -138,6 +150,11 @@ ask_for_code <- function(chat, ask, plan) {
     )
   }
   abort_with("The AI could not write usable code.", problems)
+}
+
+replace_all <- function(x, new) {
+  x[names(new)] <- new
+  x
 }
 
 # cli would treat braces in someone else's text as code to run.
@@ -213,6 +230,13 @@ write_package <- function(plan, chat, dir) {
     status = "draft", evidence = list(), created = format(Sys.time(), "%Y-%m-%d %H:%M")
   )
   path
+}
+
+read_code <- function(path) {
+  files <- list.files(file.path(path, "R"), "\\.R$", full.names = TRUE)
+  code <- lapply(files, function(f) paste(readLines(f, encoding = "UTF-8"), collapse = "\n"))
+  names(code) <- sub("\\.R$", "", basename(files))
+  code
 }
 
 write_code <- function(path, files) {

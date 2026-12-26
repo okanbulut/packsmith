@@ -145,9 +145,65 @@ test_that("a repair fixes the code and leaves the checks alone", {
 test_that("repairs stop after three tries", {
   toy <- local_toy_package(wrong, compare)
   results <- run_checks(toy$path, full = FALSE)
-  chat <- fake_chat(rep(list(code_reply(c("#' Average", "#' @param x Scores.",
-    "#' @return One number.", "#' @export", wrong), "average")), 5))
+  chat <- fake_chat(lapply(1:5, function(i) code_reply(c("#' Average",
+    "#' @param x Scores.", "#' @return One number.", "#' @export",
+    sprintf("average <- function(x) sum(x, na.rm = TRUE) + %d", i)), "average")))
   results <- repair_package(toy$path, toy$plan, results, chat, full = FALSE)
   expect_length(chat$log$prompts, 3)
+  expect_equal(label_evidence(toy$plan, results), c(average = "failed"))
+})
+
+recheck_reply <- function(code, reason = "I added wrongly.") {
+  list(files = list(list(
+    file = "test-average-1.R", mistake = reason, code = paste(code, collapse = "\n")
+  )))
+}
+
+mistaken <- list("test-average-1.R" = c(
+  'test_that("hand-worked mean", {',
+  "  base::mean(1)", "  expect_equal(average(c(1, 2, 6)), 77)", "})"
+))
+
+test_that("a mistaken check is reworked without showing what the code returned", {
+  toy <- local_toy_package(right, mistaken)
+  results <- run_checks(toy$path, full = FALSE)
+  chat <- fake_chat(list(recheck_reply(sub("77", "3", mistaken[[1]]))))
+  results <- recheck(toy$path, toy$plan, results, chat, full = FALSE)
+  expect_equal(label_evidence(toy$plan, results), c(average = "matched"))
+  expect_equal(results$revised$file, "test-average-1.R")
+  expect_equal(results$revised$mistake, "I added wrongly.")
+  expect_match(chat$log$prompts, "77")
+  expect_no_match(chat$log$prompts, "actual|Expected `average|sum\\(")
+})
+
+test_that("reworking a check cannot remove what it tests", {
+  for (weaker in list(
+    c('test_that("x", {', "  average(1); base::mean(1)", "})"),
+    c('test_that("x", {', "  expect_equal(1, 1)", "})")
+  )) {
+    toy <- local_toy_package(right, mistaken)
+    results <- run_checks(toy$path, full = FALSE)
+    chat <- fake_chat(list(recheck_reply(weaker)))
+    results <- recheck(toy$path, toy$plan, results, chat, full = FALSE)
+    expect_equal(label_evidence(toy$plan, results), c(average = "failed"))
+    expect_equal(nrow(results$revised), 0)
+  }
+})
+
+test_that("nothing is reworked when the checks pass", {
+  toy <- local_toy_package(right, compare)
+  results <- run_checks(toy$path, full = FALSE)
+  chat <- fake_chat(list())
+  results <- recheck(toy$path, toy$plan, results, chat, full = FALSE)
+  expect_length(chat$log$prompts, 0)
+  expect_equal(nrow(results$revised), 0)
+})
+
+test_that("repairs end when the AI stands by its code", {
+  toy <- local_toy_package(wrong, compare)
+  results <- run_checks(toy$path, full = FALSE)
+  chat <- fake_chat(list(list(functions = list())))
+  results <- repair_package(toy$path, toy$plan, results, chat, full = FALSE)
+  expect_length(chat$log$prompts, 1)
   expect_equal(label_evidence(toy$plan, results), c(average = "failed"))
 })

@@ -64,7 +64,7 @@ Rules:
 1. **Look.** Search the knowledge base for the description. If one existing package already does the whole job, say so and stop, unless the user wants to continue.
 2. **Plan.** Show the package name, each function, what is reused, what is new, how each function treats missing responses, and how each new statistic will be checked. The user says yes, change or cancel.
 3. **Build.** Write the code, help pages and tests, then run R's package check. Repair up to 3 times.
-4. **Check the numbers.** Checks are written from the plan by a separate AI conversation that never sees the code. Repairs may change the code, never the checks.
+4. **Check the numbers.** Checks are written from the plan by a separate AI conversation that never sees the code. The author of the code can never change the checks. If a check fails, it is reworked once by another conversation that sees neither the code nor its result, because the check itself may contain a slip. Such corrections are always reported. (Changed during building; see the README.)
 5. **Report.** Each function gets one label:
    - `matched`: agrees with an existing package
    - `recovered`: recovers known values from simulated data

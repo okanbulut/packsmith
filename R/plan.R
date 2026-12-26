@@ -87,7 +87,10 @@ name_problem <- function(name, con) {
       name
     ))
   }
-  taken <- c(DBI::dbGetQuery(con, "SELECT name FROM packages")$name, base_packages())
+  taken <- c(
+    DBI::dbGetQuery(con, "SELECT name FROM packages")$name, base_packages(),
+    my_packages()$name
+  )
   if (tolower(name) %in% tolower(taken) || nzchar(system.file(package = name))) {
     return(sprintf("The package name '%s' is already taken: choose another name.", name))
   }

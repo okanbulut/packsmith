@@ -60,6 +60,16 @@ test_that("names that are taken or not allowed are refused", {
   }
 })
 
+test_that("the name of a package made earlier is refused", {
+  local_packsmith_dir()
+  made <- file.path(draft_dir(), "flagcare")
+  dir.create(made, recursive = TRUE)
+  write_marker(made, name = "flagcare", status = "draft")
+  expect_error(
+    ask(plan_reply(), plan_reply(), con = local_toy_kb()), "already taken"
+  )
+})
+
 test_that("installed functions outside the psychometric set may be reused", {
   con <- local_toy_kb()
   fine <- with_function(uses = list("stats::mahalanobis"))

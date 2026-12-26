@@ -85,6 +85,7 @@ kb_build <- function(path = kb_path()) {
   con <- kb_create(fresh)
   on.exit(unlink(fresh))
   kb_fill(con, packages, functions)
+  kb_add_kept(con)
   kb_add(con, "meta", data.frame(
     key = c("built", "psychometric_packages", "help_topics"),
     value = c(format(Sys.Date()), length(pages), nrow(functions))

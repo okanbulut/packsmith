@@ -85,6 +85,8 @@ no_results <- function() {
   )
 }
 
+no_revisions <- function() data.frame(file = character(), mistake = character())
+
 run_check_files <- function(path, name, lib) {
   dir <- file.path(path, "tests", "testthat")
   files <- list.files(dir, "^test-.*\\.R$")
@@ -139,7 +141,7 @@ run_package_check <- function(path) {
 run_checks <- function(path, approve = refuse_risky, full = TRUE) {
   clear_to_run(path, approve)
   out <- list(errors = character(), warnings = character(),
-              results = no_results(), ran = FALSE)
+              results = no_results(), ran = FALSE, revised = no_revisions())
   attempt <- function(code, what) {
     tryCatch(code, error = function(e) {
       out$errors <<- c(out$errors, child_message(e, what))
@@ -301,6 +303,64 @@ write_checks <- function(plan, chat, path) {
 
 # ---- Repairing ---------------------------------------------------------------
 
+recheck_type <- function() {
+  text <- ellmer::type_string
+  ellmer::type_object(files = ellmer::type_array(ellmer::type_object(
+    file = text("Name of the test file."),
+    mistake = text("The mistake that was in the test, in one plain sentence."),
+    code = text("The complete corrected test code, without code fences.")
+  )))
+}
+
+count_expectations <- function(code) {
+  sum(grepl("^expect_", all.names(parse(text = code))))
+}
+
+# A failing check may itself be wrong. Have it reworked once, in a conversation
+# that sees neither the code nor what it returned, so that a check can be
+# corrected but not bent to fit. Every correction is recorded in `revised`.
+recheck <- function(path, plan, results, chat, approve = refuse_risky, full = TRUE) {
+  failed <- results$results[results$results$failed > 0, ]
+  if (nrow(failed) == 0) return(results)
+  dir <- file.path(path, "tests", "testthat")
+  files <- check_file(failed$fun, failed$which)
+  code <- vapply(files, function(file) {
+    paste(readLines(file.path(dir, file), encoding = "UTF-8"), collapse = "\n")
+  }, "")
+  reply <- fresh_chat(chat)$chat_structured(
+    prompt(
+      "recheck.md", plan = plan_as_text(plan),
+      tests = paste0("### ", files, "\n\n", code, collapse = "\n\n"),
+      help = help_as_text(plan, planned_comparisons(plan))
+    ),
+    type = recheck_type(), convert = FALSE
+  )
+
+  revised <- no_revisions()
+  allowed <- c(
+    base_packages(), "testthat", plan$name, split_ids(planned_comparisons(plan))$package
+  )
+  for (new in reply$files) {
+    i <- match(new$file, files)
+    if (is.na(i)) next
+    corrected <- strip_fences(new$code)
+    against <- if (failed$which[i] != "missing") {
+      plan$checks[[as.integer(failed$which[i])]]$against
+    }
+    problems <- check_problems(
+      new$file, corrected, failed$fun[i], against, failed$which[i] == "missing", allowed
+    )
+    # Correcting a check must not make it test less.
+    if (length(problems) || count_expectations(corrected) < count_expectations(code[i])) next
+    writeLines(corrected, file.path(dir, new$file), useBytes = TRUE)
+    revised <- rbind(revised, data.frame(file = new$file, mistake = new$mistake))
+  }
+  if (nrow(revised) == 0) return(results)
+  results <- run_checks(path, approve, full)
+  results$revised <- revised
+  results
+}
+
 problems_as_text <- function(results) {
   failed <- results$results[results$results$failed > 0, ]
   clip <- function(x) substr(x, 1, 3000)
@@ -312,23 +372,27 @@ problems_as_text <- function(results) {
 }
 
 # Ask for better code until the checks pass, at most `max` times. Only the code
-# changes. The checks stay as they were first written.
+# changes: its author never touches the checks.
 repair_package <- function(path, plan, results, chat, max = 3,
                            approve = refuse_risky, full = TRUE) {
   results$repairs <- 0
+  revised <- results$revised
   while (results$repairs < max && nzchar(problems_as_text(results))) {
+    current <- read_code(path)
     ask <- prompt("repair.md", problems = problems_as_text(results))
-    files <- tryCatch(ask_for_code(chat, ask, plan), error = identity)
+    files <- tryCatch(ask_for_code(chat, ask, plan, current), error = identity)
     repairs <- results$repairs + 1
     if (inherits(files, "error")) {
       results$errors <- c(results$errors, conditionMessage(files))
       results$repairs <- repairs
       break
     }
+    if (identical(files[names(current)], current)) break
     write_code(path, files)
     write_description(path, plan, imports_of(files))
     results <- run_checks(path, approve, full)
     results$repairs <- repairs
+    results$revised <- revised
   }
   results
 }
