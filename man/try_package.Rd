@@ -10,15 +10,15 @@ try_package(name)
 
 keep_package(name, force = FALSE)
 
-drop_package(name, ask = ask_yes)
+drop_package(name, ask = TRUE)
 }
 \arguments{
 \item{name}{The package's name, as shown by [my_packages()].}
 
 \item{force}{Keep the package even though a check failed.}
 
-\item{ask}{A function that is given a question and returns `TRUE` or `FALSE`.
-It is used before a kept package is deleted.}
+\item{ask}{Whether to ask before deleting a package that you kept. Drafts are
+dropped without asking.}
 }
 \value{
 The package's name, invisibly.

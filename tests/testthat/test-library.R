@@ -82,10 +82,11 @@ test_that("dropping a draft removes it", {
 test_that("dropping a kept package asks first, then removes every trace", {
   draft <- local_draft()
   keep_package("toypkg")
-  expect_error(drop_package("toypkg", ask = function(...) stop("asked")), "asked")
-  drop_package("toypkg", ask = function(...) FALSE)
+  expect_error(drop_package("toypkg"), "ask = FALSE")
+  local_mocked_bindings(read_answer = function(question) "no")
+  drop_package("toypkg")
   expect_true(dir.exists(file.path(draft$lib, "toypkg")))
-  drop_package("toypkg", ask = function(...) TRUE)
+  drop_package("toypkg", ask = FALSE)
   expect_false(dir.exists(file.path(draft$lib, "toypkg")))
   con <- kb_open()
   withr::defer(DBI::dbDisconnect(con))
@@ -111,7 +112,7 @@ test_that("dropping a kept name leaves someone else's installed package alone", 
   unlink(other, recursive = TRUE)
   dir.create(other)
   writeLines(c("Package: toypkg", "Version: 9.9"), file.path(other, "DESCRIPTION"))
-  drop_package("toypkg", ask = function(...) TRUE)
+  drop_package("toypkg", ask = FALSE)
   expect_true(file.exists(file.path(other, "DESCRIPTION")))
 })
 

@@ -74,8 +74,8 @@ my_packages <- function() {
 #'
 #' @param name The package's name, as shown by [my_packages()].
 #' @param force Keep the package even though a check failed.
-#' @param ask A function that is given a question and returns `TRUE` or `FALSE`.
-#'   It is used before a kept package is deleted.
+#' @param ask Whether to ask before deleting a package that you kept. Drafts are
+#'   dropped without asking.
 #' @return The package's name, invisibly.
 #' @export
 #' @examples
@@ -150,11 +150,10 @@ keep_package <- function(name, force = FALSE) {
   invisible(name)
 }
 
-ask_yes <- function(question) interactive() && isTRUE(utils::askYesNo(question, FALSE))
 
 #' @rdname try_package
 #' @export
-drop_package <- function(name, ask = ask_yes) {
+drop_package <- function(name, ask = TRUE) {
   path <- find_made(name)
   if (!is_kept(path)) {
     forget_loaded(name)
@@ -163,7 +162,8 @@ drop_package <- function(name, ask = ask_yes) {
     return(invisible(name))
   }
 
-  if (!isTRUE(ask(paste0("Delete the kept package ", name, " and its source?")))) {
+  question <- paste0("Delete the kept package ", name, " and its source?")
+  if (ask && choose(question, c("yes", "no")) == "no") {
     cli::cli_inform("{.pkg {name}} was not deleted.")
     return(invisible(name))
   }

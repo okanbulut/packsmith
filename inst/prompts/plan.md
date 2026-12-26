@@ -15,8 +15,11 @@ Rules for the plan:
   Use only functions listed above, or functions in R's own
   packages (stats, utils, graphics, grDevices, methods). ggplot2 is allowed for
   plots. Where several would do equally well, prefer one marked "installed", both
-  here and in `against`. If the researcher asked for something written from scratch, do not
-  reuse a function that does that job.
+  here and in `against`. If the researcher asked for something written from
+  scratch, do not reuse a function that does that job.
+- Use the standard form of a method. Do not add restrictions that the researcher
+  did not ask for, such as fixing a quantity that is normally estimated. Say in
+  `purpose` which assumptions the method makes, so that they can be questioned.
 - Do not give functions an argument for the random seed. Users call `set.seed()`.
 - `missing`: say exactly what the function does with missing responses (NA).
   Real response data nearly always has some.

@@ -213,3 +213,8 @@ test_that("corrected checks are reported", {
   expect_match(paste(said, collapse = ""), "I mistyped a score.")
   expect_equal(my_packages()$evidence, "average: matched")
 })
+
+test_that("a question that nobody can answer stops instead of waiting forever", {
+  skip_if(interactive())
+  expect_error(choose("Build this?", c("yes", "no")), "ask = FALSE")
+})

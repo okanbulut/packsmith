@@ -1,4 +1,12 @@
-read_answer <- function(question) trimws(readline(paste0(question, " ")))
+read_answer <- function(question) {
+  if (!interactive()) {
+    cli::cli_abort(c(
+      "This needs an answer from you: {question}",
+      i = "Run it in an interactive R session, or use {.code ask = FALSE}."
+    ))
+  }
+  trimws(readline(paste0(question, " ")))
+}
 
 # Ask until one of the choices is given; the first letter is enough.
 choose <- function(question, choices) {
