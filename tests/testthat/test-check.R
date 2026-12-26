@@ -207,6 +207,33 @@ test_that("reworking a check cannot remove what it tests", {
   }
 })
 
+test_that("a check that crashes in its own code is told why, and tried again", {
+  crash <- function(line) c(
+    'test_that("mean", {', paste0("  ", line),
+    "  expect_equal(average(c(1, 2, 6)), base::mean(c(1, 2, 6)))", "})"
+  )
+  toy <- local_toy_package(right, list("test-average-1.R" = crash("list(1)[, 1]")))
+  results <- run_checks(toy$path, full = FALSE)
+  chat <- fake_chat(list(
+    recheck_reply(crash("stop('second slip')"), "It is a list."),
+    recheck_reply(compare[[1]], "That was wrong too.")
+  ))
+  results <- recheck(toy$path, toy$plan, results, chat, full = FALSE)
+  expect_match(chat$log$prompts[1], "incorrect number of dimensions")
+  expect_match(chat$log$prompts[2], "second slip")
+  expect_equal(results$revised$mistake, c("It is a list.", "That was wrong too."))
+  expect_equal(label_evidence(toy$plan, results), c(average = "matched"))
+})
+
+test_that("an error inside the package is not shown to the author of the checks", {
+  toy <- local_toy_package("average <- function(x) stop('inner trouble')", compare)
+  results <- run_checks(toy$path, full = FALSE)
+  chat <- fake_chat(list(list(files = list())))
+  recheck(toy$path, toy$plan, results, chat, full = FALSE)
+  expect_no_match(chat$log$prompts, "inner trouble")
+  expect_match(problems_as_text(results), "inner trouble")
+})
+
 test_that("nothing is reworked when the checks pass", {
   toy <- local_toy_package(right, compare)
   results <- run_checks(toy$path, full = FALSE)

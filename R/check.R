@@ -81,7 +81,7 @@ check_file <- function(fun, which) sprintf("test-%s-%s.R", fun, which)
 no_results <- function() {
   data.frame(
     fun = character(), which = character(), passed = integer(), failed = integer(),
-    skipped = integer(), message = character()
+    skipped = integer(), message = character(), crash = character()
   )
 }
 
@@ -100,7 +100,11 @@ run_check_files <- function(path, name, lib) {
       file = test$file,
       name = test$test,
       type = vapply(test$results, function(r) class(r)[1], ""),
-      message = vapply(test$results, conditionMessage, "")
+      message = vapply(test$results, conditionMessage, ""),
+      # An error that did not come from inside the package is the check's own.
+      own = vapply(test$results, function(r) {
+        inherits(r, "expectation_error") && !name %in% r$trace$namespace
+      }, NA)
     ))
   }, list(dir = dir, name = name), libpath = c(lib, .libPaths()))
 
@@ -112,12 +116,13 @@ run_check_files <- function(path, name, lib) {
       failed <- test$type %in% bad
       if (any(failed)) paste0(test$name, ": ", test$message[failed])
     }))
+    crash <- unlist(lapply(mine, function(test) test$message[test$own]))
     part <- regmatches(file, regexec("^test-(.*)-(missing|[0-9]+)\\.R$", file))[[1]]
     data.frame(
       fun = part[2], which = part[3],
       passed = sum(type == "expectation_success"), failed = sum(type %in% bad),
       skipped = sum(type == "expectation_skip"),
-      message = paste(messages, collapse = "\n")
+      message = paste(messages, collapse = "\n"), crash = paste(crash, collapse = "\n")
     )
   })
   do.call(rbind, rows)
@@ -324,18 +329,38 @@ count_expectations <- function(code) {
 # that sees neither the code nor what it returned, so that a check can be
 # corrected but not bent to fit. Every correction is recorded in `revised`.
 recheck <- function(path, plan, results, chat, approve = refuse_risky, full = TRUE) {
-  failed <- results$results[results$results$failed > 0, ]
-  if (nrow(failed) == 0) return(results)
+  again <- which(results$results$failed > 0)
+  for (round in 1:3) {
+    if (length(again) == 0) break
+    before <- results$revised
+    results <- recheck_once(path, plan, results, again, chat, approve, full)
+    if (nrow(results$revised) == nrow(before)) break
+    # A check that disagreed gets one chance. One that crashed before comparing
+    # anything has shown nothing yet, so it may be mended further.
+    again <- which(nzchar(results$results$crash))
+  }
+  results
+}
+
+recheck_once <- function(path, plan, results, rows, chat, approve, full) {
+  failed <- results$results[rows, ]
   dir <- file.path(path, "tests", "testthat")
   files <- check_file(failed$fun, failed$which)
   code <- vapply(files, function(file) {
     paste(readLines(file.path(dir, file), encoding = "UTF-8"), collapse = "\n")
   }, "")
+  crashed <- nzchar(failed$crash)
   reply <- ask_ai(
     fresh_chat(chat),
     prompt(
       "recheck.md", plan = plan_as_text(plan),
-      tests = paste0("### ", files, "\n\n", code, collapse = "\n\n"),
+      tests = paste0(
+        "### ", files, "\n\n", code,
+        ifelse(crashed, paste0(
+          "\n\nThis test stopped with an error in its own code: ", failed$crash
+        ), ""),
+        collapse = "\n\n"
+      ),
       help = help_as_text(plan, planned_comparisons(plan))
     ),
     recheck_type()
@@ -358,6 +383,7 @@ recheck <- function(path, plan, results, chat, approve = refuse_risky, full = TR
     revised <- rbind(revised, data.frame(file = new$file, mistake = new$mistake))
   }
   if (nrow(revised) == 0) return(results)
+  revised <- rbind(results$revised, revised)
   results <- run_checks(path, approve, full)
   results$revised <- revised
   results

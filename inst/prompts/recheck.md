@@ -23,3 +23,8 @@ Return a file only if you find a definite mistake in it. Say what the mistake wa
 in `mistake`, in one plain sentence, and give the complete corrected code. Correct
 only the mistake: keep every other test and expectation exactly as it is. If the
 tests are right, return no files.
+
+An error in a test's own code is a definite mistake, usually in how it reads the
+result of an existing function. The help above shows what that function returned
+when its example was run. If the error comes from the package not returning what
+the plan promises, the test is right: leave it alone.
