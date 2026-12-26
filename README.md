@@ -46,11 +46,14 @@ my_packages()         # everything you have made
 | `unverified` | Runs, but nothing confirms the numbers |
 | `failed` | A check did not pass. The code or the check is wrong, so look at both first |
 
-The checks are written from the plan by a separate AI conversation that never
-sees the code. If one fails, it is reworked once without showing what the code
-returned, because the check itself can contain a slip. A check that crashes
-before comparing anything may be mended further. Any correction is reported, and
-the author of the code can never change a check. (The first design had no
+Every check in the plan must pass for `matched` or `recovered`. The checks are
+written from the plan by a separate AI conversation that never sees the code. If
+one fails, it is reworked once without showing what the code returned, because
+the check itself can contain a slip. It may not be made less strict. A check that
+crashes before comparing anything may be mended further. Corrections are shown
+before and after, and noted beside the label, as in `matched (a check was
+corrected)`. The author of the code can never change a check, and the code may
+not call the function it is compared with. (The first design had no
 rework. Live tests showed that the checks themselves are sometimes wrong.)
 
 The labels describe tests on small examples. They do not replace your judgement
@@ -65,16 +68,17 @@ the packages its checks compare with.
 
 | Request | Minutes | Cost | Corrected checks | Label | Separate recalculation |
 |---|---|---|---|---|---|
-| Careless respondents, with a plot | 2.2 | $0.06 | 0 | `matched`; plot `recovered` | Agrees |
-| Mantel-Haenszel DIF, from scratch | 2.2 | $0.06 | 0 | `matched` | Agrees, including all 20 A/B/C classes |
-| Coefficient omega with an interval | 1.7 | $0.05 | 0 | `matched` | Agrees |
-| Rasch model, from scratch | 2.3 | $0.07 | 0 | `failed` | **Agrees: a false alarm** |
-| Linear equating | 2.4 | $0.06 | 0 | `matched` | Agrees |
+| Careless respondents, with a plot | 2.0 | $0.05 | 0 | `matched`; plot `recovered` | Agrees |
+| Mantel-Haenszel DIF, from scratch | 1.9 | $0.05 | 0 | `matched` | Agrees, including all 20 A/B/C classes |
+| Coefficient omega with an interval | 1.8 | $0.04 | 0 | `matched` | Agrees |
+| Rasch model, from scratch | 2.9 | $0.09 | 0 | `failed` | **Agrees: a false alarm** |
+| Linear equating | 1.9 | $0.05 | 0 | `matched` | Agrees |
 
 What these tests taught us:
 
 - **`failed` can be a false alarm.** The Rasch check compared difficulties on two
-  different scales. The package was right.
+  different scales, in this run and the one before it. The package was right both
+  times.
 - **`matched` does not judge the model.** In an earlier run, the Rasch package
   fixed the standard deviation of ability at 1. Its numbers matched another
   package with the same restriction, but were shrunken for more varied groups.
@@ -83,18 +87,21 @@ What these tests taught us:
   plot looks good.
 - Five requests are too few to estimate how often this works. Earlier runs
   stopped or failed because of faults in packsmith that have since been fixed.
-  The last of these fixes, for checks that crash, came from the Rasch request, so
-  that one was run again after the other four.
 
 `data-raw/benchmark.R` repeats the builds.
 
 ## Safety
 
 - A reused function must exist in the knowledge base or in an installed package.
-- Code that deletes files, runs system commands, uses the internet or evaluates
-  text as code is shown to you before it runs.
+- Code that deletes or writes files, runs system commands, uses the internet or
+  evaluates text as code is shown to you before it runs, including code in help
+  examples. If the code changes after your yes, you are asked again.
 - Generated code is checked in a separate R process with a time limit and
-  without your keys. This limits accidents. **It is not a security sandbox.**
+  without the keys and passwords in your environment or `.Renviron`.
+- These steps catch accidents and obvious problems. **They are not a security
+  sandbox**: code written to get around them could.
+- Deleting a package you kept always asks first.
+- packsmith has been run on Linux only, not yet on Windows or macOS.
 
 ## The knowledge base
 
