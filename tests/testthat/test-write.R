@@ -74,6 +74,19 @@ test_that("code that strays from the plan is sent back once, then refused", {
   }
 })
 
+test_that("helpers from a package in the plan may be used, if they exist", {
+  skip_if_not_installed("psych")
+  plan <- toy_plan()
+  plan$functions[[1]]$uses <- list("psych::alpha")
+  helped <- function(helper) sub(
+    "stats::median(runs)", paste0("psych::alpha(", helper, "(x))$total[[1]]"),
+    base_code, fixed = TRUE
+  )
+  expect_length(files_problems(list(flag_careless = helped("psych::reverse.code")), plan), 0)
+  expect_match(files_problems(list(flag_careless = helped("psych::nope")), plan), "does not exist")
+  expect_match(files_problems(list(flag_careless = helped("ellmer::chat")), plan), "not in the plan")
+})
+
 test_that("code that drops a planned reuse is refused", {
   plan <- toy_plan()
   plan$functions[[1]]$uses <- list("psych::alpha", "stats::median")

@@ -100,14 +100,16 @@ code_problems <- function(name, code, plan) {
     add("The code for %s() uses library() or require(). Use package::function() instead.", name)
   }
   used <- used_functions(code)
-  base <- base_packages()
+  # Helpers from a planned package are fine: many functions need their input built
+  # by a companion function.
+  allowed <- c(base_packages(), "ggplot2", split_ids(planned_uses(plan))$package)
   for (i in seq_len(nrow(used))) {
     id <- paste0(used$package[i], "::", used$name[i])
     if (used$internal[i]) {
       add("%s() uses the private function %s. Use exported functions only.", name, id)
     } else if (!used$name[i] %in% exports(used$package[i])) {
       add("%s() uses %s, which does not exist.", name, id)
-    } else if (!id %in% planned_uses(plan) && !used$package[i] %in% c(base, "ggplot2")) {
+    } else if (!used$package[i] %in% allowed) {
       add("%s() uses %s, which is not in the plan.", name, id)
     }
   }

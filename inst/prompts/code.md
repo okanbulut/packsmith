@@ -22,8 +22,10 @@ Rules:
   Call reused packages with `package::function()` there too.
 - Call everything outside base R as `package::function()`, including `stats::`,
   `utils::` and `graphics::`. Never use `library()`, `require()` or `@import`.
-- Call every existing function listed in the plan's `uses`, and no others apart
-  from R's own packages. Do not rewrite what a listed function already does.
+- Call every existing function listed in the plan's `uses`. Do not rewrite what
+  they already do. You may also call other exported functions of those same
+  packages where they are needed, for example to prepare the input. Use no other
+  packages apart from R's own.
 - Check the input briefly at the start, for the mistakes a researcher is likely
   to make, and stop with a message that they can act on. Accept a data frame wherever a matrix is expected. Keep row and column
   names where they are useful.
