@@ -1,0 +1,198 @@
+read_answer <- function(question) trimws(readline(paste0(question, " ")))
+
+# Ask until one of the choices is given; the first letter is enough.
+choose <- function(question, choices) {
+  repeat {
+    answer <- tolower(read_answer(paste0(question, " (", paste(choices, collapse = " / "), ")")))
+    hit <- if (nzchar(answer)) choices[startsWith(choices, answer)]
+    if (length(hit) == 1) return(hit)
+  }
+}
+
+install_from_cran <- function(packages) {
+  utils::install.packages(packages, repos = cran_mirror)
+}
+
+#' Make a package from a description
+#'
+#' Describe what you need in plain language. packsmith looks for existing
+#' functions, shows you a plan, and after your yes writes the package, runs R's
+#' package check, and tests the numbers.
+#'
+#' Every function gets one label for the evidence behind its numbers:
+#'
+#' * `matched`: agrees with an independent, existing function.
+#' * `recovered`: finds known values in simulated or hand-worked data.
+#' * `unverified`: runs, but nothing confirms the numbers.
+#' * `failed`: a check did not pass, so do not rely on it.
+#'
+#' The checks are written by a separate AI conversation that never sees the code.
+#' If one fails, it is reworked once without showing what the code returned, and
+#' any correction is reported. Labels describe tests on small examples. They are
+#' not a substitute for your own judgement about the method.
+#'
+#' Code that deletes files, runs system commands or uses the internet is shown to
+#' you before it runs. Generated code runs in a separate R process with a time
+#' limit and without your keys. This limits accidents, but it is not a security
+#' sandbox.
+#'
+#' @param description What you need, in plain language. Say so if you want
+#'   something written from scratch rather than built on existing packages.
+#' @param chat An ellmer chat, or the name of a model provider such as
+#'   `"openai"` or `"ollama/llama3.2"`. By default, `getOption("packsmith.chat")`,
+#'   or a provider whose key is set.
+#' @param ask Whether to ask you before building, installing packages or running
+#'   risky code. With `FALSE`, the plan is built as it is, and anything that
+#'   would need your approval stops the build.
+#' @return The path of the draft, invisibly, or `NULL` if you cancelled.
+#' @seealso [try_package()] to try, keep or drop the result.
+#' @export
+#' @examples
+#' \dontrun{
+#' make_package("Flag careless survey respondents using long-string,
+#'   Mahalanobis distance and response time, with a plot")
+#' }
+make_package <- function(description, chat = NULL, ask = interactive()) {
+  con <- kb_open()
+  on.exit(DBI::dbDisconnect(con))
+  chat <- get_chat(chat)
+  started <- Sys.time()
+
+  plan <- agree_on_plan(description, chat, con, ask)
+  if (is.null(plan)) {
+    cli::cli_inform("Cancelled. Nothing was built.")
+    return(invisible(NULL))
+  }
+  get_missing(check_installed(plan), ask)
+  if (length(still <- check_installed(plan))) {
+    cli::cli_abort("{.pkg {still}} could not be installed, so nothing was built.")
+  }
+
+  approve <- approver(ask)
+  coder <- fresh_chat(chat)
+  cli::cli_inform(c(">" = "Writing the code"))
+  path <- write_package(plan, coder, draft_dir())
+  cli::cli_inform(c(">" = "Writing checks for the numbers, without looking at the code"))
+  write_checks(plan, chat, path)
+  cli::cli_inform(c(">" = "Building and checking"))
+  results <- run_checks(path, approve)
+  if (any(results$results$failed > 0)) {
+    cli::cli_inform(c(">" = "Reworking a check that failed"))
+    results <- recheck(path, plan, results, chat, approve)
+  }
+  if (nzchar(problems_as_text(results))) {
+    cli::cli_inform(c(">" = "Repairing the code"))
+    results <- repair_package(path, plan, results, coder, approve = approve)
+  }
+
+  evidence <- label_evidence(plan, results)
+  write_marker(
+    path, status = "draft", evidence = as.list(evidence),
+    errors = as.list(results$errors), corrected_checks = results$revised
+  )
+  report(plan, evidence, results, started)
+  invisible(path)
+}
+
+# Plan, and with a person present, talk it over until they say yes or cancel.
+agree_on_plan <- function(description, chat, con, ask) {
+  repeat {
+    cli::cli_inform(c(">" = "Searching the knowledge base and planning"))
+    plan <- plan_package(description, chat, con)
+    if (length(plan$functions) == 0) {
+      if (!ask) {
+        abort_with("The request is not clear enough to plan.", plan$question)
+      }
+      print(plan)
+      description <- paste0(
+        description, "\n\nQuestion: ", plan$question, "\nAnswer: ", read_answer(">")
+      )
+      next
+    }
+    cat("\n")
+    print(plan)
+    cat("\n")
+    if (!ask) {
+      if (is.null(plan$existing)) return(plan)
+      abort_with(
+        "An existing function may already do this, so nothing was built.",
+        paste0(plan$existing, "()"),
+        i = "To build it anyway, use {.code ask = TRUE}, or say in the description
+             that you want your own version."
+      )
+    }
+    answer <- choose("Build this?", c("yes", "change", "cancel"))
+    if (answer == "yes") return(plan)
+    if (answer == "cancel") return(NULL)
+    description <- paste0(
+      description, "\n\nChange to the plan: ", read_answer("What should change?")
+    )
+  }
+}
+
+get_missing <- function(packages, ask) {
+  if (length(packages) == 0) return(invisible())
+  if (ask) {
+    question <- paste0("The plan needs ", paste(packages, collapse = ", "),
+                       ". Install from CRAN?")
+    if (choose(question, c("yes", "no")) == "yes") {
+      return(install_from_cran(packages))
+    }
+  }
+  cli::cli_abort(c(
+    "The plan needs {.pkg {packages}}, which {?is/are} not installed.",
+    i = "Install them with {.code install.packages()} and try again."
+  ))
+}
+
+# Shows risky code once, and remembers what was accepted for later repairs.
+approver <- function(ask) {
+  accepted <- character()
+  function(findings) {
+    key <- paste(findings$file, findings$call)
+    new <- !key %in% accepted
+    if (!any(new)) return(TRUE)
+    if (!ask) return(FALSE)
+    cat("\nThis code does things you should know about:\n")
+    cat(sprintf("  %s, line %s: %s() %s\n", findings$file[new], findings$line[new],
+                findings$call[new], findings$reason[new]), sep = "")
+    if (choose("Run it?", c("yes", "no")) == "no") return(FALSE)
+    accepted <<- c(accepted, key)
+    TRUE
+  }
+}
+
+evidence_meaning <- c(
+  matched = "agrees with an independent existing function",
+  recovered = "finds the known answers",
+  unverified = "runs, but nothing confirms the numbers",
+  failed = "a check did not pass, so do not rely on it"
+)
+
+report <- function(plan, evidence, results, started) {
+  escape <- function(x) gsub("}", "}}", gsub("{", "{{", x, fixed = TRUE), fixed = TRUE)
+  symbol <- c(matched = "v", recovered = "v", unverified = "!", failed = "x")
+  lines <- paste0(names(evidence), "(): ", evidence, ", ", evidence_meaning[evidence])
+  names(lines) <- symbol[evidence]
+  minutes <- as.numeric(difftime(Sys.time(), started, units = "mins"))
+  cli::cli_inform(c("", paste0("{.strong ", plan$name, "} took ",
+                              format(round(minutes, 1), nsmall = 1), " minutes."), lines))
+
+  trouble <- problems_as_text(results)
+  if (nzchar(trouble)) {
+    cli::cli_inform(c("!" = "These problems remain:"))
+    cli::cli_verbatim(trouble)
+  }
+  for (i in seq_len(nrow(results$revised))) {
+    cli::cli_inform(c(i = paste0(
+      "One check was corrected after it first failed (",
+      escape(results$revised$file[i]), "): ", escape(results$revised$mistake[i])
+    )))
+  }
+  cli::cli_inform(c(
+    "",
+    " " = "Try it:  {.code try_package(\"{plan$name}\")}",
+    " " = "Keep it: {.code keep_package(\"{plan$name}\")}",
+    " " = "Drop it: {.code drop_package(\"{plan$name}\")}"
+  ))
+}

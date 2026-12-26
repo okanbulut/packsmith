@@ -21,6 +21,18 @@ find_made <- function(name) {
 
 is_kept <- function(path) dirname(path) == kept_dir()
 
+# Installing or loading a package runs its code, so a package whose build was
+# stopped, perhaps because its code was refused, must not get that far.
+stop_if_unfinished <- function(path) {
+  if (identical(read_marker(path)$status, "unfinished")) {
+    cli::cli_abort(c(
+      "{.pkg {basename(path)}} was not finished, so it cannot be used.",
+      i = "Look at it in {.path {path}}, or remove it with
+           {.code drop_package(\"{basename(path)}\")}."
+    ))
+  }
+}
+
 forget_loaded <- function(name) {
   if (name %in% loadedNamespaces()) try(unloadNamespace(name), silent = TRUE)
 }
@@ -77,6 +89,7 @@ try_package <- function(name) {
     library(name, character.only = TRUE)
     return(invisible(name))
   }
+  stop_if_unfinished(path)
   forget_loaded(name)
   install_package(path, draft_library())
   library(name, character.only = TRUE, lib.loc = c(draft_library(), .libPaths()))
@@ -91,11 +104,14 @@ keep_package <- function(name, force = FALSE) {
     cli::cli_inform("{.pkg {name}} is already kept.")
     return(invisible(name))
   }
-  evidence <- unlist(read_marker(path)$evidence)
+  stop_if_unfinished(path)
+  marker <- read_marker(path)
+  evidence <- unlist(marker$evidence)
   failed <- names(evidence)[evidence == "failed"]
-  if (length(failed) && !force) {
+  if ((length(failed) || length(marker$errors)) && !force) {
     cli::cli_abort(c(
-      "{.pkg {name}} has failed checks: {.fn {failed}}.",
+      if (length(failed)) "{.pkg {name}} has failed checks: {.fn {failed}}."
+      else "{.pkg {name}} still has errors in R's package check.",
       i = "Its numbers may be wrong. To keep it anyway, use
            {.code keep_package(\"{name}\", force = TRUE)}."
     ))

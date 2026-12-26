@@ -227,7 +227,7 @@ write_package <- function(plan, chat, dir) {
   writeLines(c("^\\.packsmith$", "^\\.Rbuildignore$"), file.path(path, ".Rbuildignore"))
   write_marker(
     path, name = plan$name, title = plan$title, description = plan$description,
-    status = "draft", evidence = list(), created = format(Sys.time(), "%Y-%m-%d %H:%M")
+    status = "unfinished", evidence = list(), created = format(Sys.time(), "%Y-%m-%d %H:%M")
   )
   path
 }

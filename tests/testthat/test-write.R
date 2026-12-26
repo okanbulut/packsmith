@@ -37,7 +37,7 @@ test_that("a package is written with its code, description and marker", {
   expect_equal(d[["License"]], "MIT + file LICENSE")
   marker <- read_marker(path)
   expect_equal(marker$name, "flagcare")
-  expect_equal(marker$status, "draft")
+  expect_equal(marker$status, "unfinished")
   expect_match(marker$created, "^\\d{4}-\\d{2}-\\d{2}")
 })
 

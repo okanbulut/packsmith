@@ -1,0 +1,215 @@
+average_plan <- function(...) {
+  plan_reply(
+    name = "toypkg", title = "Average Scores",
+    functions = list(list(
+      name = "average", purpose = "Averages scores.",
+      arguments = list(list(name = "x", description = "Scores.")),
+      returns = "One number.", missing = "Missing scores are dropped.",
+      uses = list()
+    )),
+    checks = list(list(fun = "average", kind = "match", against = "base::mean",
+                       description = "Equal to the mean.")),
+    ...
+  )
+}
+
+average_code <- function(body = "sum(x, na.rm = TRUE) / sum(!is.na(x))") {
+  code_reply(c("#' Average scores", "#' @param x Scores.", "#' @return One number.",
+    "#' @export", sprintf("average <- function(x) %s", body)), "average")
+}
+
+average_checks <- function() list(
+  checks = list(list(number = 1L, code = paste(
+    'test_that("mean", { expect_equal(average(c(1, 2, 6)),',
+    "base::mean(c(1, 2, 6))) })"
+  ))),
+  missing = list(list(fun = "average", code =
+    'test_that("missing", { expect_equal(average(c(1, NA, 3)), 2) })'))
+)
+
+local_home <- function(env = parent.frame()) {
+  local_packsmith_dir(env)
+  con <- kb_create(kb_path())
+  packages <- package_row("mirt")
+  packages$depends <- list(character())
+  kb_fill(con, packages, function_row("mirt::mirt", "Item response model", "", "|mirt|"))
+  DBI::dbDisconnect(con)
+}
+
+# Answer questions in order, recording what was asked.
+local_answers <- function(..., env = parent.frame()) {
+  answers <- list(...)
+  asked <- new.env()
+  asked$questions <- character()
+  local_mocked_bindings(read_answer = function(question) {
+    if (length(answers) == 0) stop("No answer left for: ", question)
+    asked$questions <- c(asked$questions, question)
+    out <- answers[[1]]
+    answers <<- answers[-1]
+    out
+  }, .env = env)
+  asked
+}
+
+quietly <- function(code) {
+  utils::capture.output(out <- suppressMessages(code))
+  out
+}
+
+test_that("a description becomes a checked draft", {
+  local_home()
+  chat <- fake_chat(list(look_reply("mean"), average_plan(), average_code(), average_checks()))
+  path <- quietly(make_package("Average scores", chat = chat, ask = FALSE))
+  got <- my_packages()
+  expect_equal(got$name, "toypkg")
+  expect_equal(got$status, "draft")
+  expect_equal(got$evidence, "average: matched")
+  expect_equal(basename(path), "toypkg")
+})
+
+test_that("the report states the evidence and what to do next", {
+  local_home()
+  chat <- fake_chat(list(look_reply("mean"), average_plan(), average_code(), average_checks()))
+  utils::capture.output(
+    said <- testthat::capture_messages(make_package("Average scores", chat, ask = FALSE))
+  )
+  said <- paste(said, collapse = "")
+  expect_match(said, "matched")
+  expect_match(said, "try_package")
+  expect_match(said, "drop_package")
+})
+
+test_that("cancelling writes nothing", {
+  local_home()
+  local_answers("cancel")
+  chat <- fake_chat(list(look_reply("mean"), average_plan()))
+  expect_null(quietly(make_package("Average scores", chat = chat, ask = TRUE)))
+  expect_equal(nrow(my_packages()), 0)
+  expect_false(dir.exists(draft_dir()))
+})
+
+test_that("a change leads to a new plan before anything is built", {
+  local_home()
+  local_answers("change", "Call it something else", "cancel")
+  chat <- fake_chat(list(
+    look_reply("mean"), average_plan(), look_reply("mean"), average_plan()
+  ))
+  quietly(make_package("Average scores", chat = chat, ask = TRUE))
+  expect_match(chat$log$prompts[3], "Call it something else")
+})
+
+test_that("a vague request is clarified, or stops when nobody can answer", {
+  local_home()
+  question <- look_reply(question = "Which scores?")
+  chat <- fake_chat(list(question))
+  expect_error(quietly(make_package("Do it", chat = chat, ask = FALSE)), "Which scores?")
+
+  local_answers("Exam scores", "cancel")
+  chat <- fake_chat(list(question, look_reply("mean"), average_plan()))
+  quietly(make_package("Do it", chat = chat, ask = TRUE))
+  expect_match(chat$log$prompts[2], "Exam scores")
+})
+
+test_that("an existing answer stops a build that nobody is watching", {
+  local_home()
+  chat <- fake_chat(list(look_reply("mean"), average_plan(existing = "mirt::mirt")))
+  expect_error(
+    quietly(make_package("Average scores", chat = chat, ask = FALSE)), "mirt::mirt"
+  )
+  expect_equal(nrow(my_packages()), 0)
+})
+
+test_that("without an AI key nothing starts", {
+  local_home()
+  withr::local_envvar(OPENAI_API_KEY = NA, ANTHROPIC_API_KEY = NA, GOOGLE_API_KEY = NA)
+  withr::local_options(packsmith.chat = NULL)
+  expect_error(make_package("Average scores", ask = FALSE), "OPENAI_API_KEY")
+})
+
+test_that("without a knowledge base the message says how to get one", {
+  local_packsmith_dir()
+  chat <- fake_chat(list())
+  expect_error(make_package("Average scores", chat = chat, ask = FALSE), "kb_build")
+  expect_length(chat$log$prompts, 0)
+})
+
+test_that("missing packages are installed only after a yes", {
+  local_home()
+  installed <- character()
+  local_mocked_bindings(
+    check_installed = function(plan) setdiff("someMissingPackage", installed),
+    install_from_cran = function(packages) installed <<- packages
+  )
+  replies <- function() list(look_reply("mean"), average_plan(), average_code(), average_checks())
+  expect_error(
+    quietly(make_package("Average scores", chat = fake_chat(replies()), ask = FALSE)),
+    "someMissingPackage"
+  )
+  expect_length(installed, 0)
+  local_answers("yes", "no")
+  expect_error(
+    quietly(make_package("Average scores", chat = fake_chat(replies()), ask = TRUE)),
+    "someMissingPackage"
+  )
+  expect_length(installed, 0)
+  local_answers("yes", "yes")
+  quietly(make_package("Average scores", chat = fake_chat(replies()), ask = TRUE))
+  expect_equal(installed, "someMissingPackage")
+  expect_equal(my_packages()$status, "draft")
+})
+
+test_that("risky code is shown, and runs only if accepted", {
+  local_home()
+  touched <- withr::local_tempfile()
+  body <- sprintf("{ file.create('%s'); unlink('no-such-file'); mean(x, na.rm = TRUE) }", touched)
+  replies <- function() list(
+    look_reply("mean"), average_plan(), average_code(body), average_checks()
+  )
+  expect_error(
+    quietly(make_package("Average scores", chat = fake_chat(replies()), ask = FALSE)), "unlink"
+  )
+  expect_false(file.exists(touched))
+  expect_equal(my_packages()$status, "unfinished")
+  expect_error(try_package("toypkg"), "not finished")
+  expect_error(keep_package("toypkg", force = TRUE), "not finished")
+  suppressMessages(drop_package("toypkg"))
+
+  asked <- local_answers("yes", "yes")
+  quietly(make_package("Average scores", chat = fake_chat(replies()), ask = TRUE))
+  expect_true(file.exists(touched))
+  expect_equal(my_packages()$evidence, "average: matched")
+})
+
+test_that("a build that cannot be repaired is reported as failed, with the reason", {
+  local_home()
+  wrong <- function(i) average_code(sprintf("sum(x, na.rm = TRUE) + %d", i))
+  chat <- fake_chat(list(
+    look_reply("mean"), average_plan(), wrong(0), average_checks(),
+    list(files = list()), wrong(1), wrong(2), wrong(3)
+  ))
+  utils::capture.output(
+    said <- testthat::capture_messages(make_package("Average scores", chat, ask = FALSE))
+  )
+  said <- paste(said, collapse = "")
+  expect_equal(my_packages()$evidence, "average: failed")
+  expect_match(said, "failed")
+  expect_match(said, "to equal")
+  expect_length(chat$log$replies, 0)
+})
+
+test_that("corrected checks are reported", {
+  local_home()
+  slip <- average_checks()
+  slip$checks[[1]]$code <- sub("base::mean(c(1, 2, 6))", "base::mean(c(1, 2, 7))",
+                               slip$checks[[1]]$code, fixed = TRUE)
+  chat <- fake_chat(list(
+    look_reply("mean"), average_plan(), average_code(), slip,
+    list(files = list(list(file = "test-average-1.R", mistake = "I mistyped a score.",
+                           code = average_checks()$checks[[1]]$code)))
+  ))
+  utils::capture.output(
+    said <- testthat::capture_messages(make_package("Average scores", chat, ask = FALSE))
+  )
+  expect_match(paste(said, collapse = ""), "I mistyped a score.")
+  expect_equal(my_packages()$evidence, "average: matched")
+})

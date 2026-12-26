@@ -8,7 +8,8 @@ Rules for the plan:
 - Plan the smallest set of functions that does what was asked: usually 1 to 4.
   Do not add extras.
 - `existing`: if ONE function listed above already does the whole job as asked,
-  give its id. Otherwise leave it empty. Still give the plan in both cases.
+  give its id. Leave it empty if any part is missing, or if the researcher asked
+  for something written from scratch. Still give the plan in both cases.
 - `uses`: reuse a well-established function rather than rewriting what it does,
   and write new code only for what is missing. Give them as "package::function".
   Use only functions listed above, or functions in R's own
