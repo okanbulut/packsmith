@@ -215,6 +215,24 @@ files_problems <- function(files, plan, new = names(files)) {
 
 # Ask for code and check it against the plan. `current`
 # holds the code so far, for functions the AI leaves unchanged.
+# Replace one function in a file of code, with the comments above it.
+replace_function <- function(code, name, new) {
+  lines <- strsplit(code, "\n", fixed = TRUE)[[1]]
+  parsed <- tryCatch(parse(text = lines, keep.source = TRUE), error = function(e) NULL)
+  for (i in seq_along(parsed)) {
+    call <- parsed[[i]]
+    if (!is.call(call) || !function_name(call) %in% c("<-", "=") ||
+        !identical(call[[2]], as.name(name))) next
+    place <- as.integer(attr(parsed, "srcref")[[i]])
+    first <- place[1]
+    while (first > 1 && grepl("^\\s*#", lines[first - 1])) first <- first - 1
+    return(paste(
+      c(lines[seq_len(first - 1)], new, lines[-seq_len(place[3])]), collapse = "\n"
+    ))
+  }
+  NULL
+}
+
 # In the end, code that does its job without a function that the plan wanted to
 # reuse is accepted, unless the person asked for that package. The numbers are
 # checked all the same.
@@ -226,7 +244,15 @@ ask_for_code <- function(chat, ask, plan, current = list(), tries = 3, all_uses 
     read = function(reply) {
       files <- lapply(reply$functions, function(f) strip_fences(f$code))
       names(files) <- sub("\\(.*", "", vapply(reply$functions, function(f) f$name, ""))
-      replace_all(current, files[names(files) %in% planned])
+      now <- replace_all(current, files[names(files) %in% planned])
+      # A helper may come on its own. It stands in the file of the function it helps.
+      for (helper in setdiff(names(files), planned)) {
+        for (name in names(now)) {
+          with_it <- replace_function(now[[name]], helper, files[[helper]])
+          if (!is.null(with_it)) now[[name]] <- with_it
+        }
+      }
+      now
     },
     # Code that stays as it was is not the AI's to correct.
     problems_in = function(files) {

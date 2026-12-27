@@ -631,3 +631,24 @@ test_that("repairs end when the AI stands by its code", {
   expect_length(chat$log$prompts, 1)
   expect_equal(label_evidence(toy$plan, results), c(average = "failed"))
 })
+
+test_that("a repair may consist of a helper on its own", {
+  code <- c(
+    "average <- function(x) {", "  middle(x)", "}", "",
+    "#' @noRd", "# The middle.", "middle <- function(x) {", "  max(x)", "}", "",
+    "#' @noRd", "other <- function(x) x"
+  )
+  toy <- local_toy_package(code, compare)
+  results <- run_checks(toy$path, full = FALSE)
+  expect_equal(results$results$failed, 1)
+  mended <- c("#' @noRd", "middle <- function(x) {", "  sum(x) / length(x)", "}")
+  chat <- fake_chat(list(code_reply(mended, "middle")))
+  results <- repair_package(toy$path, toy$plan, results, chat, full = FALSE)
+  expect_equal(results$repairs, 1)
+  expect_equal(label_evidence(toy$plan, results), c(average = "matched"))
+  now <- read_code(toy$path)
+  expect_named(now, "average")
+  expect_no_match(now$average, "max(x)", fixed = TRUE)
+  expect_match(now$average, "average <- function(x) {\n  middle(x)\n}", fixed = TRUE)
+  expect_match(now$average, "other <- function(x) x", fixed = TRUE)
+})
