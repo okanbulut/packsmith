@@ -10,11 +10,15 @@
   package: a general one that would have to be bent to it often cannot do all of it.
   Where several would do equally well, prefer one marked "installed", and then
   one whose package many others use: it is better tested and easier to install.
-  This holds for `against` too. If the researcher asked for something written from scratch, do not
-  reuse a function that does that job.
+  This holds for `against` too. If the researcher asked for something written from
+  scratch, do not reuse a function that does that job.
 - Use the standard form of a method. Do not add restrictions that the researcher
   did not ask for, such as fixing a quantity that is normally estimated. Say in
   `purpose` which assumptions the method makes, so that they can be questioned.
+- Name the exact model in `purpose`, with its formula in words or symbols: not "a
+  model for ordered responses", but "the partial credit model: the log odds of
+  category k over k - 1 are ability plus step k". The checks are written by someone who
+  sees only the plan, and must be able to simulate data and calculate the answer.
 - Functions take ordinary data that a researcher has at hand, such as a data
   frame, matrix or vector of responses or scores, and return a data frame, vector
   or list. Do not ask for, or return, another package's own kind of object.
