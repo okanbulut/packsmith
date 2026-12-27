@@ -104,3 +104,15 @@ Each line gives the decision, the reason, and what it costs if it is wrong.
 - a repair called a helper that it never defined. That is now noticed before the code runs — test-write "a helper that is called but not defined is noticed" RED→GREEN; no false alarm in 34 packages built so far
 - a check that read a column its reference does not have compared the package with nothing and gave a false `failed`. An empty expected value now counts as a slip in the check, and the author of a failed check is shown what the reference functions returned, never what the package returned — test-check "a check that misreads its reference is told what the reference returned" RED→GREEN; the package in question changed from `failed` to `matched`
 - plans often chose packages that no other package uses. The AI now sees how many packages rely on each one, and is asked to prefer well-used ones — test-plan "the AI is told how many packages rely on each one" RED→GREEN
+
+## Final round of the 30 requests, and what it led to (2026-12-27)
+
+All 30 requests ran from scratch with commit ac9d1e1. The main numbers of every package were then calculated again, separately, in base R or with a well-known package. The results are in `data-raw/results.csv`. This found one false `matched`: a package for DIF that returned only missing values. The check could not make the planned comparison and tested only the sample size. Changes since that round:
+
+- packsmith now tests its own checks. A check that passes runs again with the function's numbers changed. If it still passes, it confirms nothing: its author may mend it, and otherwise it does not count — test-check "a check that would not notice wrong numbers is found out", "a check that looks at the numbers is not suspected" RED→GREEN, "a check that stays blind does not count" (seen to fail without the code it protects). Of the 15 packages that had passed so far, only the one above is flagged
+- limit: a check counts if it notices that all numbers are wrong. It is not yet known which of several returned numbers it covers
+- if the function to compare with cannot confirm the numbers, the author of the check says so and uses known answers. The label is then `recovered`, not `matched` — test-check "a check may use known answers if the other function cannot confirm them" RED→GREEN
+- the author of the code sees what the existing functions in it returned, and the warnings, when a check failed — test-check "the author of the code sees what the functions it calls returned" RED→GREEN
+- a reference function that stopped with an error was reported to the author of the check as returning nothing — test-check "a function that stops is not reported as returning nothing" RED→GREEN
+- the author of a check sees the names and types of what the package returned, never the values — test-check "a check that would not notice wrong numbers is found out"
+- instructions: allow for rounding (0.002) when comparing with another function; compare a quantity based on estimates with the formula at those estimates; never turn an error of an existing function into missing values

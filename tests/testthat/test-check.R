@@ -374,6 +374,118 @@ test_that("a check that misreads its reference is told what the reference return
   expect_no_match(run_checks(wrong$path, full = FALSE)$results$seen, "1234")
 })
 
+test_that("a check that would not notice wrong numbers is found out", {
+  size_only <- c(
+    'test_that("size", {', "  base::mean(1)", "  result <- average(c(1, 2, 6))",
+    "  expect_equal(result$n, 3)", "})"
+  )
+  toy <- local_toy_package(
+    "average <- function(x) list(n = length(x), mean = NA_real_)",
+    list("test-average-1.R" = size_only)
+  )
+  results <- run_checks(toy$path, full = FALSE)
+  expect_equal(results$results$failed, 0)
+  expect_true(results$results$blind)
+  expect_equal(label_evidence(toy$plan, results), c(average = "unverified"))
+  expect_equal(problems_as_text(results), "")
+
+  # Its author may mend it, and sees the names of what is returned, not the values.
+  better <- append(size_only, "  expect_equal(result$mean, 3)", 4)
+  chat <- fake_chat(list(recheck_reply(better)))
+  results <- recheck(toy$path, toy$plan, results, chat, full = FALSE)
+  expect_match(chat$log$prompts, "would also pass if", fixed = TRUE)
+  expect_match(chat$log$prompts, "$ mean: numeric", fixed = TRUE)
+  expect_no_match(chat$log$prompts, "NA_real_|mean: num NA")
+  expect_equal(label_evidence(toy$plan, results), c(average = "failed"))
+})
+
+test_that("a check that looks at the numbers is not suspected", {
+  sees <- function(code, check) {
+    toy <- local_toy_package(code, list("test-average-1.R" = c(
+      'test_that("numbers", {', check, "})"
+    )))
+    results <- run_checks(toy$path, full = FALSE)$results
+    expect_equal(results$failed, 0)
+    !results$blind
+  }
+  # Whole numbers, fractions, a plot with values, and text only.
+  expect_true(sees(right, "expect_equal(average(c(1, 2, 6)), base::mean(c(1, 2, 6)))"))
+  expect_true(sees(right, "expect_equal(do.call(average, list(c(1, 2))), 1.5)"))
+  expect_true(sees(
+    "average <- function(x) invisible(list(n = length(x), at = data.frame(y = mean(x))))",
+    "expect_equal(average(c(1, 2))$at$y, 1.5)"
+  ))
+  expect_true(sees("average <- function(x) 'low'", "expect_equal(average(1), 'low')"))
+  # An argument that is used by name keeps working.
+  expect_true(sees(
+    "average <- function(x) stats::setNames(mean(x), deparse(substitute(x)))",
+    c("scores <- c(1, 2)", "expect_equal(average(scores), c(scores = 1.5))")
+  ))
+})
+
+test_that("the author of the code sees what the functions it calls returned", {
+  toy <- local_toy_package(
+    c("average <- function(x) {", "  warning('No mean found.')",
+      "  jsonlite::fromJSON('{\"value\": 3}')$Value", "}"),
+    compare
+  )
+  text <- problems_as_text(run_checks(toy$path, full = FALSE))
+  expect_match(text, "No mean found.", fixed = TRUE)
+  expect_match(text, "jsonlite::fromJSON() returned:", fixed = TRUE)
+  expect_match(text, "$ value: int 3", fixed = TRUE)
+})
+
+test_that("a function that stops is not reported as returning nothing", {
+  toy <- local_toy_package(right, list("test-average-1.R" = c(
+    'test_that("same", {', "  base::mean(1)",
+    "  expect_equal(average(1), jsonlite::fromJSON('{'))", "})"
+  )))
+  seen <- run_checks(toy$path, full = FALSE)$results$seen
+  expect_match(seen, "jsonlite::fromJSON() stopped with an error", fixed = TRUE)
+  expect_no_match(seen, "NULL")
+})
+
+test_that("a check may use known answers if the other function cannot confirm them", {
+  toy <- local_toy_package(right)
+  code <- function(...) paste(c('test_that("a", {', ..., "})"), collapse = "\n")
+  answer <- list(
+    checks = list(list(
+      number = 1, cannot = "It returns no average.",
+      code = code("  # (1 + 2 + 6) / 3 = 3", "  expect_equal(average(c(1, 2, 6)), 3)")
+    )),
+    missing = list(list(fun = "average", code = code("  expect_equal(average(c(1, NA)), 1)")))
+  )
+  expect_message(
+    plan <- write_checks(toy$plan, fake_chat(list(answer)), toy$path),
+    "It returns no average"
+  )
+  expect_equal(plan$checks[[1]]$kind, "recover")
+  expect_null(plan$checks[[1]]$against)
+  results <- run_checks(toy$path, full = FALSE)
+  expect_equal(label_evidence(plan, results), c(average = "recovered"))
+})
+
+test_that("a check that stays blind does not count", {
+  size_only <- c('test_that("size", {', "  base::mean(1)", "  expect_length(average(c(1, 2, 6)), 1)", "})")
+  toy <- local_toy_package(right, c(compare, list("test-average-2.R" = size_only)))
+  toy$plan$checks[[2]] <- toy$plan$checks[[1]]
+  nothing <- list(list(files = list()))
+  build <- function() suppressMessages(
+    finish_build(toy$plan, fake_chat(nothing), fake_chat(list()), toy$path, refuse_risky)
+  )
+  done <- build()
+  expect_equal(done$evidence, c(average = "matched"))
+  expect_equal(done$remarks, list(average = "not all of it could be checked"))
+
+  unlink(file.path(toy$path, "tests", "testthat", "test-average-1.R"))
+  toy$plan$checks[[1]] <- NULL
+  file.rename(
+    file.path(toy$path, "tests", "testthat", "test-average-2.R"),
+    file.path(toy$path, "tests", "testthat", "test-average-1.R")
+  )
+  expect_equal(build()$evidence, c(average = "unverified"))
+})
+
 test_that("a mistaken check is reworked without showing what the code returned", {
   toy <- local_toy_package(right, mistaken)
   results <- run_checks(toy$path, full = FALSE)

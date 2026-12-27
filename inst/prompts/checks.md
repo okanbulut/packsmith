@@ -21,11 +21,19 @@ Rules:
   - For a `match` check, call both the package's function and the function named
     in `against`, written as `package::function()`, on the same data, and compare
     the numbers. Take care that both use the same definition, scale and
-    direction, and that you extract the right part of each result.
+    direction, and that you extract the right part of each result. Existing
+    functions often round what they return, or stop their search a little earlier, so
+    use `tolerance = 0.002` unless the plan gives a reason for another one.
+  - If the function named in `against` does not return what the check is about, or
+    needs something that the data cannot give, say why in `cannot`. Then confirm the
+    same numbers with known answers, or with your own calculation in base R. Never
+    test something else instead, such as the number of rows.
   - For a `recover` check, simulate data from known values, with enough data that
     the true values must be recovered, and allow for sampling error with a
     tolerance that a wrong method would fail. Or use a small case that you have
-    worked out by hand, and show the working in a comment.
+    worked out by hand, and show the working in a comment. A quantity calculated from
+    estimates, such as information or a score, may be compared closely only with the
+    formula at those same estimates, not at the true values.
 - `missing`: give one entry for each of these functions: {{functions}}. Put `NA` in the data
   and test that the function treats it exactly as the plan says.
 - Call the package's own functions by name, without `library()`. Call everything
@@ -43,4 +51,5 @@ Rules:
   function returns. Never look into the drawing itself, for example with `trace()` or
   a recorded plot. If a check asks for something that can only be seen in the drawing,
   leave that part out.
-- Test that numbers are right, not merely that something was returned.
+- Test that numbers are right, not merely that something was returned. Each check is
+  also run with the function's numbers changed, and it counts only if it then fails.

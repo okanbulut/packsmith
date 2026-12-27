@@ -111,13 +111,17 @@ get_ready <- function(plan, ask) {
 finish_build <- function(plan, chat, coder, path, approve, corrected = no_revisions()) {
   cli::cli_inform(c(">" = "Building and checking"))
   results <- run_checks(path, approve)
-  if (any(results$results$failed > 0)) {
+  if (any(results$results$failed > 0 | results$results$blind)) {
     cli::cli_inform(c(">" = "Reworking a check that failed"))
     results <- recheck(path, plan, results, chat, approve)
   }
   if (nzchar(problems_as_text(results))) {
     cli::cli_inform(c(">" = "Repairing the code"))
     results <- repair_package(path, plan, results, coder, approve = approve)
+  }
+  # A check that would not notice wrong numbers does not count.
+  for (number in results$results$which[results$results$blind]) {
+    plan$checks[[as.integer(number)]]$kind <- "none"
   }
 
   evidence <- label_evidence(plan, results)

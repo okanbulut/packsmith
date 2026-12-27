@@ -2,7 +2,9 @@ The package was built and checked, and there are problems:
 
 {{problems}}
 
-Find the cause in your code and fix it. The checks were written from the plan by
+Find the cause in your code and fix it. If your code reads something from an existing
+function that is not there, use the names shown above. Never turn such a mistake into
+missing values with a warning. The checks were written from the plan by
 someone else, and you cannot change them. Do not special-case the values used in
 a check, do not weaken the method to make a check pass, and do not drop the
 existing functions the plan reuses: the plan still says what each function must

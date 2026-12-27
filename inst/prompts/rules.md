@@ -34,4 +34,6 @@
     function finds them, or use a small case whose answer can be worked out by
     hand.
   - `none`: nothing can confirm it, such as the look of a plot.
+  Do not promise exact agreement in `description`: existing functions round their
+  results, and two programs stop their search at slightly different points.
 - Write descriptions in plain English for a researcher, not a programmer.

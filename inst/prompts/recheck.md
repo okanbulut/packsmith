@@ -27,5 +27,7 @@ tests are right, return no files.
 
 An error in a test's own code is a definite mistake, usually in how it reads the
 result of an existing function. Below such a test you find what the existing functions
-returned when it called them. Trust that more than the help. If the error comes from the package not returning what
-the plan promises, the test is right: leave it alone.
+returned when it called them. Trust that more than the help. Of the package's own
+functions you see only the names and types of what they returned. If the error comes
+from the package not returning what the plan promises, the test is right: leave it
+alone.

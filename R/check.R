@@ -114,7 +114,8 @@ check_parts <- function(files) {
 no_results <- function() {
   data.frame(
     fun = character(), which = character(), passed = integer(), failed = integer(),
-    skipped = integer(), message = character(), crash = character(), seen = character()
+    skipped = integer(), message = character(), crash = character(), blind = logical(),
+    seen = character(), reused = character()
   )
 }
 
@@ -123,28 +124,53 @@ no_revisions <- function() {
              after = character())
 }
 
-# What the existing functions returned when a check called them. The author of the
-# check may see that. What the package itself returned stays hidden.
-seen_in_check <- function(file, name, lib) {
-  used <- used_functions(paste(readLines(file, encoding = "UTF-8"), collapse = "\n"))
-  used <- used[!used$package %in% c(base_packages(), "testthat", name), ]
-  if (nrow(used) == 0) return("")
-  tryCatch(run_child(function(file, name, used) {
-    seen <- character()
-    for (i in seq_len(nrow(used))) local({
-      id <- paste0(used$package[i], "::", used$name[i])
-      note <- function(value) {
-        if (id %in% names(seen)) return()
-        text <- utils::capture.output(utils::str(
-          value, max.level = 2, vec.len = 2, list.len = 30, give.attr = FALSE
-        ))
-        seen[[id]] <<- substr(paste(text, collapse = "\n"), 1, 2500)
+# What was returned when a check ran, for whoever has to mend something. The author
+# of the check sees what the existing functions in the check returned, and only the
+# form of what the package returned. The author of the code sees what the existing
+# functions in the code returned.
+watch_check <- function(file, path, name, fun, lib) {
+  existing <- function(code) {
+    used <- used_functions(paste(code, collapse = "\n"))
+    used[!used$package %in% c(base_packages(), "testthat", name), ]
+  }
+  in_check <- existing(readLines(file, encoding = "UTF-8"))
+  in_code <- existing(unlist(read_code(path)))
+  own <- data.frame(package = name, name = fun, internal = FALSE)
+  noted <- tryCatch(run_child(function(file, name, watched) {
+    noted <- character()
+    form <- function(x, indent = "") {
+      size <- if (length(dim(x))) paste(dim(x), collapse = " x ") else length(x)
+      text <- paste0(class(x)[1], " (", size, ")")
+      if (is.list(x) && length(x) && length(x) <= 40) {
+        parts <- if (is.null(names(x))) seq_along(x) else names(x)
+        inner <- vapply(unclass(x), form, "", indent = paste0(indent, "  "))
+        text <- paste(c(text, paste0(indent, "$ ", parts, ": ", inner)), collapse = "\n")
       }
-      space <- asNamespace(used$package[i])
-      if (is.function(space[[used$name[i]]])) {
+      text
+    }
+    stopped <- "(stopped)"
+    for (i in seq_len(nrow(watched))) local({
+      package <- watched$package[i]
+      called <- watched$name[i]
+      id <- paste0(package, "::", called)
+      note <- function(value) {
+        if (id %in% names(noted)) return()
+        noted[[id]] <<- if (identical(value, stopped)) {
+          paste0(id, "() stopped with an error.")
+        } else if (package == name) {
+          paste0(called, "() returned this, without its values:\n", form(value))
+        } else {
+          text <- utils::capture.output(utils::str(
+            value, max.level = 2, vec.len = 2, list.len = 30, give.attr = FALSE
+          ))
+          paste0(id, "() returned:\n", substr(paste(text, collapse = "\n"), 1, 2500))
+        }
+      }
+      space <- asNamespace(package)
+      if (is.function(space[[called]])) {
         suppressMessages(trace(
-          used$name[i], where = space, print = FALSE,
-          exit = as.call(list(note, quote(returnValue())))
+          called, where = space, print = FALSE,
+          exit = as.call(list(note, as.call(list(quote(returnValue), stopped))))
         ))
       }
     })
@@ -152,9 +178,52 @@ seen_in_check <- function(file, name, lib) {
       file, package = name, load_package = "installed", reporter = "silent",
       stop_on_failure = FALSE
     )
-    paste0(names(seen), "() returned:\n", seen, collapse = "\n\n")
-  }, list(file = file, name = name, used = used), libpath = c(lib, .libPaths()),
-  timeout = time_limit() / 2), error = function(e) "")
+    noted
+  }, list(file = file, name = name, watched = unique(rbind(own, in_check, in_code))),
+  libpath = c(lib, .libPaths()), timeout = time_limit() / 2), error = function(e) character())
+  pick <- function(used) {
+    paste(noted[names(noted) %in% paste0(used$package, "::", used$name)], collapse = "\n\n")
+  }
+  list(seen = pick(rbind(own, in_check)), reused = pick(in_code))
+}
+
+# Whether a check that passed would also pass with other numbers. It then confirms
+# nothing, whatever it compares. Counts are left alone if there is anything else to
+# change, because the right number of rows says nothing about a calculation.
+is_blind <- function(file, name, fun, lib) {
+  tryCatch(run_child(function(file, name, fun) {
+    space <- asNamespace(name)
+    original <- space[[fun]]
+    changed <- FALSE
+    change <- function(x, pick) {
+      if (is.list(x)) {
+        kept <- attributes(x)
+        x <- lapply(unclass(x), change, pick = pick)
+        attributes(x) <- kept
+      } else if ((is.numeric(x) || (is.logical(x) && all(is.na(x)))) && length(x) && pick(x)) {
+        changed <<- TRUE
+        x[] <- ifelse(is.na(x), 1, 2 * x + 1)
+      }
+      x
+    }
+    altered <- function(...) {
+      call <- sys.call()
+      call[[1]] <- original
+      value <- eval(call, parent.frame())
+      changed <<- FALSE
+      other <- change(value, function(x) anyNA(x) || any(x != round(x)))
+      if (changed) other else change(value, function(x) TRUE)
+    }
+    unlockBinding(fun, space)
+    assign(fun, altered, envir = space)
+    out <- testthat::test_file(
+      file, package = name, load_package = "installed", reporter = "silent",
+      stop_on_failure = FALSE
+    )
+    type <- unlist(lapply(out, function(test) lapply(test$results, function(r) class(r)[1])))
+    changed && !any(type %in% c("expectation_failure", "expectation_error"))
+  }, list(file = file, name = name, fun = fun), libpath = c(lib, .libPaths()),
+  timeout = time_limit() / 2), error = function(e) FALSE)
 }
 
 run_check_files <- function(path, name, lib) {
@@ -215,15 +284,31 @@ run_check_files <- function(path, name, lib) {
     bad <- c("expectation_failure", "expectation_error")
     messages <- unlist(lapply(mine, function(test) {
       failed <- test$type %in% bad
-      if (any(failed)) paste0(test$name, ": ", test$message[failed])
+      warned <- test$type == "expectation_warning"
+      if (any(failed)) {
+        c(paste0(test$name, ": ", test$message[failed]),
+          if (any(warned)) paste0("Warning: ", unique(test$message[warned])))
+      }
     }))
     crash <- unlist(lapply(mine, function(test) test$message[test$own]))
+    about <- check_parts(file)
+    passed <- sum(type == "expectation_success")
+    failed <- sum(type %in% bad)
+    skipped <- sum(type == "expectation_skip")
+    here <- file.path(dir, file)
+    blind <- passed > 0 && failed == 0 && skipped == 0 && about$which != "missing" &&
+      is_blind(here, name, about$fun, lib)
+    if (blind) {
+      crash <- sprintf(
+        "It would also pass if the numbers that %s() returns were wrong. Test those numbers themselves.",
+        about$fun
+      )
+    }
+    watched <- if (failed || blind) watch_check(here, path, name, about$fun, lib)
     data.frame(
-      check_parts(file),
-      passed = sum(type == "expectation_success"), failed = sum(type %in% bad),
-      skipped = sum(type == "expectation_skip"),
+      about, passed = passed, failed = failed, skipped = skipped,
       message = paste(messages, collapse = "\n"), crash = paste(crash, collapse = "\n"),
-      seen = if (any(type %in% bad)) seen_in_check(file.path(dir, file), name, lib) else ""
+      blind = blind, seen = watched$seen %||% "", reused = watched$reused %||% ""
     )
   })
   do.call(rbind, rows)
@@ -300,7 +385,7 @@ label_evidence <- function(plan, results) {
   label <- function(fun) {
     mine <- tests[tests$fun %in% fun, ]
     if (!results$ran || any(mine$failed > 0)) return("failed")
-    good <- mine$which[mine$passed > 0 & mine$skipped == 0]
+    good <- mine$which[mine$passed > 0 & mine$skipped == 0 & !mine$blind]
     planned <- which(fun_of == fun & kinds != "none")
     if (length(planned) == 0 || !all(as.character(planned) %in% good)) "unverified"
     else if ("match" %in% kinds[planned]) "matched"
@@ -336,7 +421,12 @@ checks_type <- function() {
   code <- ellmer::type_string("testthat code, without code fences.")
   ellmer::type_object(
     checks = ellmer::type_array(ellmer::type_object(
-      number = ellmer::type_integer("Number of the check in the list."), code = code
+      number = ellmer::type_integer("Number of the check in the list."),
+      cannot = ellmer::type_string(
+        "Only if the function in `against` does not return what has to be confirmed: why, in one short sentence.",
+        required = FALSE
+      ),
+      code = code
     )),
     missing = ellmer::type_array(ellmer::type_object(
       fun = ellmer::type_string("Name of the function."), code = code
@@ -490,9 +580,15 @@ write_checks <- function(plan, chat, path, only = names_of(plan$functions)) {
     ))
   )
   usable <- list()
+  cannot <- list()
+  reason_for <- function(want) if (!want$missing) cannot[[as.character(want$number)]]
   files <- ask_until_usable(
     chat, ask, checks_type(),
     read = function(reply) {
+      cannot <<- list()
+      for (entry in reply$checks) {
+        if (nzchar(entry$cannot %||% "")) cannot[[as.character(entry$number)]] <<- entry$cannot
+      }
       code <- lapply(wanted_files, function(want) {
         if (want$missing) code_for(reply$missing, "fun", want$fun)
         else code_for(reply$checks, "number", want$number)
@@ -503,8 +599,9 @@ write_checks <- function(plan, chat, path, only = names_of(plan$functions)) {
     problems_in = function(code) {
       unlist(lapply(wanted_files, function(want) {
         if (is.null(code[[want$file]])) return(sprintf("%s is missing.", want$file))
+        against <- if (is.null(reason_for(want))) want$against
         problems <- check_problems(
-          want$file, code[[want$file]], want$fun, want$against, want$missing, plan
+          want$file, code[[want$file]], want$fun, against, want$missing, plan
         )
         if (length(problems) == 0) usable[[want$file]] <<- code[[want$file]]
         problems
@@ -514,7 +611,15 @@ write_checks <- function(plan, chat, path, only = names_of(plan$functions)) {
     partly = function() usable
   )
   for (want in wanted_files) {
-    if (want$file %in% names(files)) next
+    if (want$file %in% names(files)) {
+      used <- used_functions(files[[want$file]])
+      if (is.null(want$against) || want$against %in% paste0(used$package, "::", used$name)) next
+      reason <- reason_for(want)
+      cli::cli_inform(c("i" = "{.fn {want$against}} cannot confirm {.fn {want$fun}}, so known answers are used. {reason}"))
+      plan$checks[[want$number]]$kind <- "recover"
+      plan$checks[[want$number]]$against <- NULL
+      next
+    }
     cli::cli_inform(c("!" = "A check for {.fn {want$fun}} could not be written."))
     if (want$missing) {
       plan$checks <- c(plan$checks, list(list(
@@ -604,7 +709,7 @@ is_looser <- function(new, old) {
 # that sees neither the code nor what it returned, so that a check can be
 # corrected but not bent to fit. Every correction is recorded in `revised`.
 recheck <- function(path, plan, results, chat, approve = refuse_risky, full = TRUE) {
-  again <- which(results$results$failed > 0)
+  again <- which(results$results$failed > 0 | results$results$blind)
   spent <- character()
   for (round in 1:3) {
     if (length(again) == 0) break
@@ -642,7 +747,7 @@ recheck_once <- function(path, plan, results, rows, chat, approve, full) {
           "\n\nThis test has an error in its own code: ", failed$crash
         ), ""),
         ifelse(nzchar(failed$seen), paste0(
-          "\n\nWhen this test called existing functions, ", failed$seen
+          "\n\nWhen this test ran, ", failed$seen
         ), ""),
         collapse = "\n\n"
       ),
@@ -690,6 +795,10 @@ problems_as_text <- function(results) {
   paste(c(
     if (length(results$errors)) paste0("Error: ", clip(results$errors)),
     if (nrow(failed)) paste0("Failed check for ", failed$fun, "():\n", clip(failed$message)),
+    if (any(nzchar(failed$reused))) paste0(
+      "When the checks ran, the existing functions that your code calls gave this:\n\n",
+      clip(paste(unique(failed$reused[nzchar(failed$reused)]), collapse = "\n\n"))
+    ),
     if (length(results$warnings)) paste0("Warning: ", clip(results$warnings))
   ), collapse = "\n\n")
 }

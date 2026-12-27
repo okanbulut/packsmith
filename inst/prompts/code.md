@@ -32,6 +32,10 @@ Rules:
 - Check the input briefly at the start, for the mistakes a researcher is likely
   to make, and stop with a message that they can act on. Accept a data frame wherever a matrix is expected. Keep row and column
   names where they are useful.
+- Take results of existing functions apart by the names in their help above. Where the
+  help does not say, look the part up by its name and stop with a clear message if it
+  is not there. Never catch an error from an existing function to return missing
+  values instead: the researcher would not learn that something is wrong.
 - Return results; do not print them. Plot functions draw the plot and return
   their data invisibly.
 - For random numbers use R's own functions, such as `sample()` and
