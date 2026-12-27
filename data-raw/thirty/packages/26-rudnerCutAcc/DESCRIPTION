@@ -1,0 +1,16 @@
+Package: rudnerCutAcc
+Title: Rudner Cut Score Accuracy
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Classification
+        accuracy for a cut score with Rudner's method, from ability
+        estimates and their standard errors.
+License: GPL-3
+Encoding: UTF-8
+Imports: irtQ
+Suggests: testthat (>= 3.0.0), cacIRT
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

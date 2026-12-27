@@ -1,0 +1,16 @@
+Package: truescoreci
+Title: True Score Confidence Intervals
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Standard error of
+        measurement from the reliability of a test, and a confidence
+        interval for each person's true score.
+License: GPL-3
+Encoding: UTF-8
+Imports: psychometric, stats
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

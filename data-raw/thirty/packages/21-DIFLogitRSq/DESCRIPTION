@@ -1,0 +1,16 @@
+Package: DIFLogitRSq
+Title: Logistic DIF and R Squared
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: DIF with logistic
+        regression, uniform and non-uniform, with the change in
+        Nagelkerke R squared and a correction for multiple testing.
+License: GPL-3
+Encoding: UTF-8
+Imports: difR, stats
+Suggests: testthat (>= 3.0.0), sirt
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

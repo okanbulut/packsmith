@@ -1,0 +1,17 @@
+Package: facetprtlab
+Title: Persons Raters Tasks Generalizability
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Generalizability
+        theory for a persons by raters by tasks design: variance
+        components, and a D study for different numbers of raters and
+        tasks.
+License: GPL-3
+Encoding: UTF-8
+Imports: lme4, stats
+Suggests: testthat (>= 3.0.0), gtheoryr
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

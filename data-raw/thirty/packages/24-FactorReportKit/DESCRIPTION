@@ -1,0 +1,16 @@
+Package: FactorReportKit
+Title: Confirmatory Factor Analysis Reporting
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Confirmatory
+        factor analysis that reports the fit indices, standardized
+        loadings, average variance extracted and composite reliability.
+License: GPL-3
+Encoding: UTF-8
+Imports: DMAR, lavaan, semTools, stats
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

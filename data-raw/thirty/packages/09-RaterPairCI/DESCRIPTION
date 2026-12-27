@@ -1,0 +1,16 @@
+Package: RaterPairCI
+Title: Two Rater Agreement With Confidence Intervals
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Agreement between
+        two raters: percent agreement, Cohen's kappa and weighted kappa
+        with confidence intervals.
+License: GPL-3
+Encoding: UTF-8
+Imports: psych, stats
+Suggests: testthat (>= 3.0.0), irr
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

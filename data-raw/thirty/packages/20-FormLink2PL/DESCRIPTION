@@ -1,0 +1,16 @@
+Package: FormLink2PL
+Title: Two Form Stocking Lord Linking
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Put two test forms
+        with common items on the same 2PL scale with the Stocking-Lord
+        method.
+License: GPL-3
+Encoding: UTF-8
+Imports: sirt, stats
+Suggests: testthat (>= 3.0.0), eyeprocess
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

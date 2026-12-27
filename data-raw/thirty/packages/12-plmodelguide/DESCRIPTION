@@ -1,0 +1,17 @@
+Package: plmodelguide
+Title: Logistic IRT Model Guide
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Fit 1PL, 2PL and
+        3PL models to test data, compare them with AIC, BIC and
+        likelihood ratio tests, and give the item parameters of the
+        best one.
+License: GPL-3
+Encoding: UTF-8
+Imports: methods, psychotools, stats
+Suggests: testthat (>= 3.0.0), CDM
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

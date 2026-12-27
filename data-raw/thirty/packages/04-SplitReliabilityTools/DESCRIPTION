@@ -1,0 +1,16 @@
+Package: SplitReliabilityTools
+Title: Random Split-Half Reliability
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Split-half
+        reliability averaged over many random splits, with the
+        Spearman-Brown correction.
+License: GPL-3
+Encoding: UTF-8
+Imports: psych, stats, utils
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

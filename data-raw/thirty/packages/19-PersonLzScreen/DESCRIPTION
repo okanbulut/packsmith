@@ -1,0 +1,16 @@
+Package: PersonLzScreen
+Title: Person Fit Screening With Lz
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Person fit with
+        the standardized log-likelihood statistic lz for right/wrong
+        items, flagging unusual respondents.
+License: GPL-3
+Encoding: UTF-8
+Imports: tirt
+Suggests: testthat (>= 3.0.0), mirt
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

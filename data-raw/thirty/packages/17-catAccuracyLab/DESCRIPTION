@@ -1,0 +1,17 @@
+Package: catAccuracyLab
+Title: Adaptive Test Accuracy Simulation
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Simulate a
+        computerized adaptive test with maximum information item
+        selection and report the bias and RMSE of the ability
+        estimates.
+License: GPL-3
+Encoding: UTF-8
+Imports: catR
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

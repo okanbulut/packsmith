@@ -1,0 +1,15 @@
+Package: GrmInfoCurves
+Title: Graded Response Information Curves
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Graded response
+        model for Likert items, with item and test information plots.
+License: GPL-3
+Encoding: UTF-8
+Imports: DMAR, graphics, grDevices, ltm, stats
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

@@ -66,7 +66,9 @@ written from the plan by a separate AI conversation that never sees the code. If
 one fails, it is reworked once without showing what the code returned, because
 the check itself can contain a slip. Its author sees only what the existing functions
 returned. It may not be made less strict. A check that
-crashes before comparing anything may be mended further. Corrections are shown
+crashes before comparing anything may be mended further. packsmith also runs each
+check on deliberately wrong numbers: if it still passes, it is reworked or does not
+count. Corrections are shown
 before and after, and noted beside the label, as in `matched (a check was
 corrected)`. The author of the code can never change a check, and the code may
 not call the function it is compared with. (The first design had no
@@ -75,36 +77,50 @@ rework. Live tests showed that the checks themselves are sometimes wrong.)
 The labels describe tests on small examples. They do not replace your judgement
 about whether the method suits your data.
 
-## Five live tests
+## Thirty typical requests
 
-These are the final runs, with OpenAI's default model in
-ellmer, nobody stepping in, and up to five at a time on a small machine. Afterwards
-the main statistics were recalculated separately, in base R, without packsmith or
-the packages its checks compare with.
+How often does it work? Thirty requests that a psychometrician might make, each
+built once with OpenAI's default model in ellmer and nobody stepping in. Afterwards
+the main numbers of every package were recalculated separately, on other data, in
+base R or with packages such as mirt and lavaan.
 
-| Request | Minutes | Cost | Corrected checks | Label | Separate recalculation |
-|---|---|---|---|---|---|
-| Careless respondents, with a plot | 2.0 | $0.05 | 0 | `matched`; plot `recovered` | Agrees |
-| Mantel-Haenszel DIF, from scratch | 1.9 | $0.05 | 0 | `matched` | Agrees, including all 20 A/B/C classes |
-| Coefficient omega with an interval | 1.8 | $0.04 | 0 | `matched` | Agrees |
-| Rasch model, from scratch | 2.9 | $0.09 | 0 | `failed` | **Agrees: a false alarm** |
-| Linear equating | 1.9 | $0.05 | 0 | `matched` | Agrees |
+| Label | Packages | Numbers were right |
+|---|---|---|
+| `matched` or `recovered` | 19 | 18 |
+| `failed` | 10 | 7 |
+| No package: packsmith stopped | 1 | |
 
-What these tests taught us:
+A package took 2.2 minutes (1 to 8.4) and $0.06 (at most $0.12). Installing
+packages that were missing came on top: usually seconds, but up to 19 minutes on
+Linux, where they are compiled.
 
-- **`failed` can be a false alarm.** The Rasch check compared difficulties on two
-  different scales, in this run and the one before it. The package was right both
-  times.
-- **`matched` does not judge the model.** In an earlier run, the Rasch package
-  fixed the standard deviation of ability at 1. Its numbers matched another
-  package with the same restriction, but were shrunken for more varied groups.
-  The plan states each method's assumptions: read them before you say yes.
-- `recovered` for a plot means that the plotted values are right, not that the
-  plot looks good.
-- Five requests are too few to estimate how often this works. Earlier runs
-  stopped or failed because of faults in packsmith that have since been fixed.
+What this shows:
 
-`data-raw/benchmark.R` repeats the builds.
+- **A confirming label was right 18 times out of 19.** The exception, for
+  differential item functioning, returned only missing values, and its check looked
+  at nothing but the sample size. packsmith now tests its own checks: one that would
+  not notice wrong numbers no longer counts.
+- **`failed` was a false alarm 7 times out of 10.** The check was wrong, not the
+  package. Of the other three, one stopped with an error, one defined its statistic
+  differently, and one was right except for an unusual setting.
+- **Requests 19 to 30 are the fairest test.** The first 18 had been used before to
+  find faults in packsmith. Of the 12 new ones, 6 got a confirming label (5 rightly),
+  5 were false alarms and 1 stopped. The numbers were right in 10 of the 12.
+
+Most of these problems came from packsmith itself, and were fixed afterwards. The 12
+requests with a problem were then repeated: the numbers were right in all 12, with a
+confirming label for 10, `unverified` for one and `failed` for one. That
+shows that the fixes work. It is not a new success rate, because these requests are
+the ones the fixes were made for, and some needed more than one round of fixes.
+
+Keep in mind that thirty requests are few, that they were chosen for this test, and
+that the recalculations were written by an AI model too (Claude), not by
+a psychometrician. **`matched` does not judge the method either.** An early version
+of a Rasch package matched another package that made the same questionable
+assumption. The plan states each method's assumptions: read them before you say yes.
+
+Every result, package and recalculation is in
+[`data-raw/thirty`](https://github.com/okanbulut/packsmith/tree/main/data-raw/thirty).
 
 ## Safety
 

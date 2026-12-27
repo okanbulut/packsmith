@@ -1,0 +1,16 @@
+Package: optiongroupview
+Title: Option Proportions by Score Group
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Distractor
+        analysis: for each item, the proportion of students choosing
+        each option by total score group, with a plot.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Imports: graphics, grDevices, stats
+Suggests: testthat (>= 3.0.0), CTT
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

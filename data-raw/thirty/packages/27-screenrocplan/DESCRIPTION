@@ -1,0 +1,16 @@
+Package: screenrocplan
+Title: Screening Questionnaire ROC Analysis
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: ROC analysis for a
+        screening questionnaire: AUC, the best cutoff by Youden's
+        index, and its sensitivity and specificity.
+License: GPL-3
+Encoding: UTF-8
+Imports: pROC
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

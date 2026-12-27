@@ -1,0 +1,16 @@
+Package: rciScorePath
+Title: Reliable Change in Pre and Post Scores
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Reliable change
+        index for pre and post scores, classifying people as improved,
+        unchanged or deteriorated.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Imports: stats
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

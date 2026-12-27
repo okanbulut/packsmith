@@ -1,0 +1,17 @@
+Package: mcqItemLens
+Title: Multiple Choice Item Lens
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Classical item
+        analysis for a multiple-choice test: difficulty, upper-lower
+        discrimination index and corrected point-biserial for each
+        item, with a flag for weak items.
+License: GPL-3
+Encoding: UTF-8
+Imports: ltm, mcqAnalysis, stats
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

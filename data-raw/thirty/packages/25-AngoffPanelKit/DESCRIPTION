@@ -1,0 +1,16 @@
+Package: AngoffPanelKit
+Title: Angoff Panel Analysis
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Angoff standard
+        setting: cut score from the judges' ratings, its standard
+        error, and how consistent each judge is.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Imports: stats
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

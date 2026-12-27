@@ -1,0 +1,16 @@
+Package: groupinvar
+Title: Group Measurement Invariance
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Measurement
+        invariance across groups: configural, metric and scalar models,
+        with the changes in CFI and RMSEA in one table.
+License: GPL-3
+Encoding: UTF-8
+Imports: lavaan
+Suggests: testthat (>= 3.0.0), DMAR
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

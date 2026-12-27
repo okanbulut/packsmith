@@ -23,6 +23,22 @@ package, or data with a known answer.
 
 ```{r, echo = FALSE, results = "asis"}
 section("What the labels mean")
-section("Five live tests")
+section("Thirty typical requests")
+```
+
+### All thirty
+
+The last column shows the label after packsmith was improved, for the requests that
+were repeated.
+
+```{r, echo = FALSE}
+results <- read.csv("../../data-raw/thirty/results.csv")
+knitr::kable(
+  results[c("id", "request", "label", "recalculated", "comment", "label_after_fixes")],
+  col.names = c("", "Request", "Label", "Recalculated", "Comment", "After fixes")
+)
+```
+
+```{r, echo = FALSE, results = "asis"}
 section("Safety")
 ```

@@ -1,0 +1,16 @@
+Package: raterAlphaCI
+Title: Rater Alpha Confidence Intervals
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Krippendorff's
+        alpha for several raters with missing ratings, with a bootstrap
+        confidence interval.
+License: GPL-3
+Encoding: UTF-8
+Imports: DMAR, stats
+Suggests: testthat (>= 3.0.0), irr
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

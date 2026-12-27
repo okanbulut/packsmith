@@ -1,0 +1,15 @@
+Package: eap2plRespond
+Title: EAP Scoring With Known 2PL Parameters
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Score new
+        respondents with EAP when I already have 2PL item parameters.
+License: GPL-3
+Encoding: UTF-8
+Imports: catR
+Suggests: testthat (>= 3.0.0), eyeprocess
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

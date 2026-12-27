@@ -1,0 +1,16 @@
+Package: retestloa
+Title: Test Retest Reliability and Agreement
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Test-retest
+        reliability with the intraclass correlation and its confidence
+        interval, plus a Bland-Altman plot.
+License: GPL-3
+Encoding: UTF-8
+Imports: BlandAltmanLeh, psych, stats
+Suggests: testthat (>= 3.0.0), irr
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

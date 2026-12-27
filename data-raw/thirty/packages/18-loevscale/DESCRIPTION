@@ -1,0 +1,15 @@
+Package: loevscale
+Title: Loevinger Scalability Coefficients
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Mokken scale
+        analysis with Loevinger's H for each item and the whole scale.
+License: GPL-3
+Encoding: UTF-8
+Imports: mokken, stats
+Suggests: testthat (>= 3.0.0), exametrika
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

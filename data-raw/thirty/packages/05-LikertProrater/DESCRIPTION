@@ -1,0 +1,16 @@
+Package: LikertProrater
+Title: Likert Subscale Scoring and Reliability
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Score a Likert
+        questionnaire with reverse-coded items and subscales, prorate
+        missing items, and report alpha for each subscale.
+License: GPL-3
+Encoding: UTF-8
+Imports: psych, stats
+Suggests: testthat (>= 3.0.0), misty
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0
