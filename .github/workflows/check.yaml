@@ -1,0 +1,54 @@
+# Runs R's package check, with all tests, on Windows, Mac and Linux.
+# Based on https://github.com/r-lib/actions/blob/v2/examples/check-standard.yaml
+# To run it by hand: Actions > check > Run workflow.
+name: check
+
+on:
+  push:
+    branches: [main, "check-**"]
+    paths-ignore:
+      - "docs/**"
+      - "vignettes/**"
+      - "pkgdown/**"
+      - "_pkgdown.yml"
+      - "data-raw/**"
+      - ".github/workflows/website.yaml"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Windows, os: windows-latest}
+          - {name: Mac, os: macos-latest}
+          - {name: Linux, os: ubuntu-latest}
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      R_KEEP_PKG_SOURCE: yes
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::rcmdcheck, any::psych
+          needs: check
+
+      - uses: r-lib/actions/check-r-package@v2
+        with:
+          args: 'c("--no-manual")'
+          build_args: 'c("--no-manual")'
