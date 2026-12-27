@@ -11,7 +11,7 @@
   // ---- When things happen, in seconds
   const TYPE = [1.4, 2.9], TILES = [3.75, 4.05], HITS = [5.15, 6.4, 7.35];
   const ENGRAVE = [8.65, 10.0], TAG = 10.1, CLOSE = 11.5, DONE = 12.8;
-  const REQUEST = "Flag careless survey respondents";
+  const REQUEST = "Item analysis with psych and mirt";
   const CAPTIONS = [
     [0.8, 3.5, "You describe what you need"], [3.6, 5.75, "packsmith reuses what fits,"],
     [5.85, 7.95, "writes the rest,"], [8.05, 11.3, "and checks the numbers."]
@@ -117,7 +117,7 @@
         const y = mix(-260, 0, fall(k)) - (d > 0 && d < .2 ? 9 * Math.sin(Math.PI * d / .2) : 0);
         return `<g transform="translate(0 ${n(y - floor)})"><rect x="${C-64}" y="${BENCH-38}" width="128" height="38" fill="${fill}"/>${label(name, C, BENCH - 12, 23, ink, CODE)}</g>`;
       };
-      return tile(TILES[0], "stats", 0, PURPLE, "#fff") + tile(TILES[1], "careless", 38, STRAW, DEEP);
+      return tile(TILES[0], "mirt", 0, PURPLE, "#fff") + tile(TILES[1], "psych", 38, STRAW, DEEP);
     }
     const heat = track(t, [[one, 1], [two - .05, .55], [two, 1], [three - .05, .5], [three, .8], [three + .9, 0]]);
     let w, h, flap = 0;
@@ -214,7 +214,7 @@
     const cursor = t < TYPE[1] + .5 && (t * 2.4 % 1 < .6 || (t > TYPE[0] && t < TYPE[1]));
     return `<g transform="translate(540 ${n(mix(-140, 108, inn) - 260 * out)}) rotate(${n(-1 + 1.4 * jolt(t))} 0 -44)">`
       + `<rect x="-460" y="-60" width="920" height="120" rx="5" fill="#fff"/>` + dot(0, -44, 8, BRONZE)
-      + `<text x="-412" y="27" font-size="56" fill="${DEEP}" style="font-family:${BODY}">${typed}<tspan fill="${BRONZE}" style="font-weight:400">${cursor ? "|" : ""}</tspan></text></g>`;
+      + `<text x="-421" y="27" font-size="56" fill="${DEEP}" style="font-family:${BODY}">${typed}<tspan fill="${BRONZE}" style="font-weight:400">${cursor ? "|" : ""}</tspan></text></g>`;
   }
 
   function scene(t, clip = false) {
