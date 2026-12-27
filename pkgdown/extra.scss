@@ -44,6 +44,6 @@ pre, pre code { background: $steel; } pre { border: 0; }
 main table { display: block; overflow-x: auto; }
 main table col { width: auto !important; }
 main table td:first-child { min-width: 7rem; }
-h1, h2, h3, .headline { hyphens: manual; }
+h1, h2, h3, .headline { hyphens: manual; text-wrap: balance; }
 .navbar input[type="search"] { background: rgba(255, 255, 255, .14); border-color: transparent; color: #fff; }
 .navbar input[type="search"]::placeholder { color: $steel; }
