@@ -228,7 +228,7 @@ test_that("what nothing can confirm is named beside the label", {
   toy$plan$checks[[2]] <- list(fun = "average", kind = "none", description = "The second column.")
   results <- run_checks(toy$path, full = FALSE)
   expect_equal(label_evidence(toy$plan, results), c(average = "matched"))
-  expect_equal(evidence_remarks(toy$plan, results), list(average = "not all of it could be checked"))
+  expect_equal(evidence_remarks(toy$plan, label_evidence(toy$plan, results), results$revised), list(average = "not all of it could be checked"))
 })
 
 test_that("a function that does not exist is an error, even in code that did not run", {
@@ -393,7 +393,7 @@ test_that("a corrected check is shown before and after, and marks the label", {
   results <- recheck(toy$path, toy$plan, results, chat, full = FALSE)
   expect_match(results$revised$before, "77")
   expect_match(results$revised$after, "3")
-  expect_equal(evidence_remarks(toy$plan, results), list(average = "a check was corrected"))
+  expect_equal(evidence_remarks(toy$plan, label_evidence(toy$plan, results), results$revised), list(average = "a check was corrected"))
 })
 
 test_that("nothing is reworked when the checks pass", {

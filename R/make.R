@@ -77,18 +77,30 @@ make_package <- function(description, chat = NULL, ask = interactive()) {
     cli::cli_inform("Cancelled. Nothing was built.")
     return(invisible(NULL))
   }
-  get_missing(check_installed(plan), ask)
-  if (length(still <- check_installed(plan))) {
-    cli::cli_abort("{.pkg {still}} could not be installed, so nothing was built.")
-  }
+  plan <- get_ready(plan, ask)
 
-  plan <- add_returns(plan)
-  approve <- approver(ask)
   coder <- fresh_chat(chat)
   cli::cli_inform(c(">" = "Writing the code"))
   path <- write_package(plan, coder, draft_dir())
   cli::cli_inform(c(">" = "Writing checks for the numbers, without looking at the code"))
   write_checks(plan, chat, path)
+  done <- finish_build(plan, chat, coder, path, approver(ask))
+  report(plan, done, started, path)
+  invisible(path)
+}
+
+# Install what the plan needs, and see what the reused functions really return.
+get_ready <- function(plan, ask) {
+  get_missing(check_installed(plan), ask)
+  if (length(still <- check_installed(plan))) {
+    cli::cli_abort("{.pkg {still}} could not be installed, so nothing was built.")
+  }
+  add_returns(plan)
+}
+
+# Check a package that has been written, mend what can be mended, and record the
+# evidence. `corrected` lists the corrections made to its checks in earlier builds.
+finish_build <- function(plan, chat, coder, path, approve, corrected = no_revisions()) {
   cli::cli_inform(c(">" = "Building and checking"))
   results <- run_checks(path, approve)
   if (any(results$results$failed > 0)) {
@@ -101,21 +113,26 @@ make_package <- function(description, chat = NULL, ask = interactive()) {
   }
 
   evidence <- label_evidence(plan, results)
+  corrected <- rbind(corrected, results$revised)
+  remarks <- evidence_remarks(plan, evidence, corrected)
   write_marker(
-    path, status = "draft", evidence = as.list(evidence),
-    remarks = evidence_remarks(plan, results),
-    errors = as.list(results$errors), corrected_checks = results$revised,
+    path, status = "draft", evidence = as.list(evidence), remarks = remarks,
+    errors = as.list(results$errors), corrected_checks = corrected,
     repairs = results$repairs %||% 0
   )
-  report(plan, evidence, results, started, path)
-  invisible(path)
+  list(results = results, evidence = evidence, remarks = remarks)
 }
 
 # Plan, and with a person present, talk it over until they say yes or cancel.
-agree_on_plan <- function(description, chat, con, ask) {
+# With `old`, the plan is for a change to that one.
+agree_on_plan <- function(description, chat, con, ask, old = NULL) {
   repeat {
     cli::cli_inform(c(">" = "Searching the knowledge base and planning"))
-    plan <- plan_package(description, chat, con)
+    plan <- if (is.null(old)) {
+      plan_package(description, chat, con)
+    } else {
+      plan_change(old, description, chat, con)
+    }
     if (length(plan$functions) == 0) {
       if (!ask) {
         abort_with("The request is not clear enough to plan.", plan$question)
@@ -127,7 +144,7 @@ agree_on_plan <- function(description, chat, con, ask) {
       next
     }
     cat("\n")
-    print(plan)
+    if (is.null(old)) print(plan) else print_change(plan, old)
     cat("\n")
     if (!ask) {
       if (is.null(plan$existing)) return(plan)
@@ -138,7 +155,9 @@ agree_on_plan <- function(description, chat, con, ask) {
              that you want your own version."
       )
     }
-    answer <- choose("Build this?", c("yes", "change", "cancel"))
+    answer <- choose(
+      if (is.null(old)) "Build this?" else "Make this change?", c("yes", "change", "cancel")
+    )
     if (answer == "yes") return(plan)
     if (answer == "cancel") return(NULL)
     description <- paste0(
@@ -189,16 +208,18 @@ evidence_meaning <- c(
   failed = "a check did not pass; the code or the check may be wrong"
 )
 
-report <- function(plan, evidence, results, started, path) {
+report <- function(plan, done, started, path) {
+  results <- done$results
+  evidence <- done$evidence
+  remarks <- done$remarks
   escape <- function(x) gsub("}", "}}", gsub("{", "{{", x, fixed = TRUE), fixed = TRUE)
   symbol <- c(matched = "v", recovered = "v", unverified = "!", failed = "x")
-  remarks <- evidence_remarks(plan, results)
   lines <- paste0(names(evidence), "(): ", evidence, ", ", evidence_meaning[evidence])
   with <- names(evidence) %in% names(remarks)
   lines[with] <- paste0(lines[with], " (", unlist(remarks[names(evidence)[with]]), ")")
   names(lines) <- symbol[evidence]
   minutes <- as.numeric(difftime(Sys.time(), started, units = "mins"))
-  cli::cli_inform(c("", paste0("{.strong ", plan$name, "} took ",
+  cli::cli_inform(c("", paste0("{.strong ", plan$name, "} ", plan$version, if (length(plan$version)) " ", "took ",
                               format(round(minutes, 1), nsmall = 1), " minutes."), lines))
 
   trouble <- problems_as_text(results)
@@ -227,7 +248,8 @@ report <- function(plan, evidence, results, started, path) {
     "",
     " " = "Try it:  {.code try_package(\"{plan$name}\")}",
     " " = "Keep it: {.code keep_package(\"{plan$name}\")}",
-    " " = "Drop it: {.code drop_package(\"{plan$name}\")}"
+    " " = if (is.null(plan$touched)) "Drop it: {.code drop_package(\"{plan$name}\")}"
+          else "Undo it: {.code undo_change(\"{plan$name}\")}"
   ))
 }
 

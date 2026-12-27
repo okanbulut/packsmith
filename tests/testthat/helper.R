@@ -168,3 +168,113 @@ local_toy_package <- function(code, checks = list(), env = parent.frame()) {
 code_reply <- function(code, name) {
   list(functions = list(list(name = name, code = paste(code, collapse = "\n"))))
 }
+
+# ---- Building a small package with a fake AI ----------------------------------
+
+average_plan <- function(...) {
+  plan_reply(
+    name = "toypkg", title = "Average Scores",
+    functions = list(list(
+      name = "average", purpose = "Averages scores.",
+      arguments = list(list(name = "x", description = "Scores.")),
+      returns = "One number.", missing = "Missing scores are dropped.",
+      uses = list()
+    )),
+    checks = list(list(fun = "average", kind = "match", against = "base::mean",
+                       description = "Equal to the mean.")),
+    ...
+  )
+}
+
+average_code <- function(body = "sum(x, na.rm = TRUE) / sum(!is.na(x))") {
+  code_reply(c("#' Average scores", "#' @param x Scores.", "#' @return One number.",
+    "#' @export", sprintf("average <- function(x) %s", body)), "average")
+}
+
+average_checks <- function() list(
+  checks = list(list(number = 1L, code = paste(
+    'test_that("mean", { expect_equal(average(c(1, 2, 6)),',
+    "base::mean(c(1, 2, 6))) })"
+  ))),
+  missing = list(list(fun = "average", code =
+    'test_that("missing", { expect_equal(average(c(1, NA, 3)), 2) })'))
+)
+
+# R's own package check takes several seconds. The first test runs it for real,
+# and so does test-check.R. The others skip it.
+local_home <- function(full = FALSE, env = parent.frame()) {
+  if (!full) {
+    local_mocked_bindings(run_package_check = function(path) {
+      list(errors = character(), warnings = character())
+    }, .env = env)
+  }
+  local_packsmith_dir(env)
+  con <- kb_create(kb_path())
+  packages <- package_row("mirt")
+  packages$depends <- list(character())
+  kb_fill(con, packages, function_row("mirt::mirt", "Item response model", "", "|mirt|"))
+  DBI::dbDisconnect(con)
+}
+
+# Answer questions in order, recording what was asked.
+local_answers <- function(..., env = parent.frame()) {
+  answers <- list(...)
+  asked <- new.env()
+  asked$questions <- character()
+  local_mocked_bindings(read_answer = function(question) {
+    if (length(answers) == 0) stop("No answer left for: ", question)
+    asked$questions <- c(asked$questions, question)
+    out <- answers[[1]]
+    answers <<- answers[-1]
+    out
+  }, .env = env)
+  asked
+}
+
+quietly <- function(code) {
+  utils::capture.output(out <- suppressMessages(code))
+  out
+}
+
+# What the AI answers when asked to plan a change.
+change_reply <- function(functions = list(), checks = list(), remove = list(), ...) {
+  list(functions = functions, checks = checks, remove = remove, ...)
+}
+
+one_function <- function(name, uses = list(), arguments = "x", ...) {
+  replace_fields(list(
+    name = name, purpose = paste("Calculates the", name, "of scores."),
+    arguments = lapply(arguments, function(a) list(name = a, description = "Scores.")),
+    returns = "One number.", missing = "Missing scores are dropped.", uses = uses
+  ), list(...))
+}
+
+one_check <- function(fun, against) {
+  list(fun = fun, kind = "match", against = against, description = paste("Equal to", against))
+}
+
+code_for <- function(name, arguments = "x", body) {
+  list(name = name, code = paste(c(
+    paste("#' The", name), "#'", paste("#' Calculates the", name, "of scores."),
+    paste("#' @param", trimws(sub("=.*", "", strsplit(arguments, ",")[[1]])), "Scores."),
+    "#' @return One number.", "#' @export",
+    sprintf("%s <- function(%s) %s", name, arguments, body)
+  ), collapse = "\n"))
+}
+
+test_code <- function(expectation) sprintf('test_that("it works", { %s })', expectation)
+
+# The replies that build toypkg with average(), and then add spread().
+built <- function() list(look_reply("mean"), average_plan(), average_code(), average_checks())
+adding_spread <- function(number = 2L) list(
+  look_reply("standard deviation"),
+  change_reply(list(one_function("spread")), list(one_check("spread", "stats::sd"))),
+  list(functions = list(code_for("spread", body =
+    "{ x <- x[!is.na(x)]; sqrt(sum((x - sum(x) / length(x))^2) / (length(x) - 1)) }"))),
+  list(
+    checks = list(list(number = number, code = test_code(
+      "expect_equal(spread(c(1, 2, 6)), stats::sd(c(1, 2, 6)))"))),
+    missing = list(list(fun = "spread", code = test_code(
+      "expect_equal(spread(c(1, NA, 3)), sqrt(2))")))
+  )
+)

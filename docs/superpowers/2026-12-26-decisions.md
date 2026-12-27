@@ -44,7 +44,6 @@ Each line gives the decision, the reason, and what it costs if it is wrong.
 
 - two builds of the same package name at the same moment could write over each other
 - one damaged .packsmith file stops my_packages() and the other commands
-- keep_package() does not check that moving the folder worked
 - if the AI asks a question and also gives search phrases, the question is dropped
 - a comparison function written with "()" costs one extra AI reply
 - a key saved as GEMINI_API_KEY is not recognised, only GOOGLE_API_KEY
@@ -76,7 +75,16 @@ Each line gives the decision, the reason, and what it costs if it is wrong.
 - a package named in a request had no priority: in 2 of 3 plans that named mirt it was not used — test-bring "a package named in the request is offered even if the search ranks it low", "a plan that ignores a named package is sent back" RED→GREEN; the same two requests planned again with a real AI now use mirt
 - a named package may be left out only with a reason, which the plan shows. A package that cannot be found or read is reported and does not stop the plan
 - the AI may suggest up to 3 packages from anywhere on CRAN. Their help pages are read when first needed and stored, but stay out of the general search, so that searches for psychometric methods give the same results as before (search-check: 21 of 22 and 0.67 before and after)
-- not done: suggestions come from what the AI knows. The titles of all 26,204 packages in the knowledge base are not searched for further ideas
 - Ollama's default space for a conversation (4,096 tokens) is too small for a plan (about 13,000), and ellmer's limit of 5 minutes per reply is too short without a graphics card: both seen in a real trial. packsmith now explains the first and allows an hour for models on the same computer — test-ai RED→GREEN
 - ellmer::chat_openai_compatible() without `credentials` sends the OpenAI key to the other service (seen with a stand-in server): the guide warns about it
 - real trials through Ollama 0.40.26 on 4 processor cores, "Item analysis with psych and mirt": Qwen 2.5 3B (19 minutes) and 7B (21 minutes) each used up three attempts without a usable plan. The connection, structured replies and the longer limit worked. Larger models could not be tried there
+
+## Changing a package, suggestions from all titles (2026-12-27)
+
+- change_package(): the AI returns only functions that are new or different, with their checks, and packsmith merges them with the stored plan. So what the change does not touch cannot drift: its code and checks stay word for word — test-change "a new function is added, and nothing else is rewritten"
+- the work is done in a copy, so a change that is cancelled or stops half way leaves the package as it was — test-change
+- every earlier version is kept in the folder `earlier`, and undo_change() goes back one version. A kept package stays installed until its new version is kept. Dropping a package drops its earlier versions too, after a question
+- the plan is now stored with the package. Packages from before cannot be changed, and the message gives the original request
+- suggestions: the titles and descriptions of the 25,617 packages outside the psychometric set are searched, and the AI chooses up to 3 from the matches. How many packages rely on one counts a little. Among 20 topics with a well-known answer, that raised the number with one in the first 8 from 13 to 20 (the weight was chosen on the same 20 topics)
+- this adds one short AI call to each plan, and replaces what the AI suggested before it saw the matches
+- keep_package() now stops if the folder cannot be moved

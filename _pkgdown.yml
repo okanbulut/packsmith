@@ -40,6 +40,9 @@ reference:
   contents:
   - try_package
   - my_packages
+- title: Change it
+  contents:
+  - change_package
 - title: Search the knowledge base
   contents:
   - kb_build

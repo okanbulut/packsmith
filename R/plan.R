@@ -115,7 +115,8 @@ name_problem <- function(name, con) {
 
 # Everything wrong with a plan, in words the AI can act on.
 plan_problems <- function(plan, con, named = character()) {
-  problems <- name_problem(plan$name, con)
+  # A package that is being changed keeps its name.
+  problems <- if (is.null(plan$touched)) name_problem(plan$name, con)
   add <- function(...) problems <<- c(problems, sprintf(...))
   names <- vapply(plan$functions, function(f) f$name, "")
   if (length(names) == 0) add("The plan has no functions.")
@@ -209,13 +210,35 @@ plan_package <- function(description, chat = NULL, con = NULL) {
   }
   chat <- fresh_chat(get_chat(chat))
 
+  found <- find_functions(description, description, chat, con)
+  if (!is.null(found$question)) {
+    return(new_plan(list(question = found$question, functions = list()), description))
+  }
+  plan <- ask_until_usable(
+    chat,
+    prompt(
+      "plan.md", rules = prompt("rules.md"), candidates = found$candidates,
+      named = found$named_text
+    ),
+    plan_type(),
+    read = function(plan) tidy_plan(plan, found$named),
+    problems_in = function(plan) plan_problems(plan, con, found$named),
+    failure = "The AI could not produce a usable plan.",
+    hint = c(i = "Try again, or describe the package in more detail.")
+  )
+  add_reference(new_plan(plan, description), con)
+}
+
+# Ask the AI what to look for, and describe what there is to build on. `topic` is
+# searched for as it stands, and the packages in `also` are read if necessary.
+find_functions <- function(request, topic, chat, con, also = character()) {
   look <- ask_ai(
     chat,
-    prompt("look.md", description = description, words = names_in_request(description, con)),
+    prompt("look.md", description = request, words = names_in_request(topic, con)),
     look_type()
   )
   if (nzchar(trimws(look$question %||% "")) && length(look$queries) == 0) {
-    return(new_plan(list(question = look$question, functions = list()), description))
+    return(list(question = look$question))
   }
 
   names_of <- function(x) {
@@ -229,28 +252,21 @@ plan_package <- function(description, chat = NULL, con = NULL) {
     cli::cli_inform(c("!" = "There is no package called {.pkg {unknown}} on CRAN, so
                              the plan does without it."))
   }
-  suggested <- setdiff(real_packages(names_of(look$suggested), con), named)
-  ready <- kb_learn(c(named, utils::head(suggested, 3)), con)
+  queries <- c(topic, unlist(look$queries))
+  picked <- pick_packages(queries, chat, con) %||% look$suggested
+  suggested <- setdiff(real_packages(names_of(picked), con), named)
+  shown <- c(named, utils::head(suggested, 3))
+  ready <- kb_learn(unique(c(shown, setdiff(also, base_packages()))), con)
   named <- intersect(named, ready)
 
-  queries <- c(description, unlist(look$queries))
   candidates <- c(
-    vapply(ready, describe_package, "", queries = queries, con = con),
+    vapply(intersect(shown, ready), describe_package, "", queries = queries, con = con),
     describe_candidates(queries, con)
   )
-  plan <- ask_until_usable(
-    chat,
-    prompt(
-      "plan.md", candidates = paste(candidates, collapse = "\n"),
-      named = if (length(named)) paste(named, collapse = ", ") else "(none)"
-    ),
-    plan_type(),
-    read = function(plan) tidy_plan(plan, named),
-    problems_in = function(plan) plan_problems(plan, con, named),
-    failure = "The AI could not produce a usable plan.",
-    hint = c(i = "Try again, or describe the package in more detail.")
+  list(
+    candidates = paste(candidates, collapse = "\n"), named = named,
+    named_text = if (length(named)) paste(named, collapse = ", ") else "(none)"
   )
-  add_reference(new_plan(plan, description), con)
 }
 
 new_plan <- function(plan, description) {

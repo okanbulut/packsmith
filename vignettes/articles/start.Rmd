@@ -116,8 +116,9 @@ It helps to say:
   mirt". packsmith always considers them, and says why if it leaves one out;
 - "from scratch", if you do not want it to build on existing packages.
 
-packsmith may also suggest packages you did not name, from anywhere on CRAN. It
-reads their help pages when it needs them, and asks before it installs anything.
+packsmith may also suggest packages you did not name. It searches the titles and
+descriptions of everything on CRAN, and prefers packages that many others rely on.
+It reads their help pages when it needs them, and asks before it installs anything.
 
 You see the plan first. **Read the assumptions it states.** The checks can confirm
 that numbers are right for a model, not that the model suits your data.
@@ -136,3 +137,26 @@ my_packages()
 
 A package you keep is installed like any other, and later requests can build on
 it. If a check failed, `keep_package()` stops unless you add `force = TRUE`.
+
+## Change it
+
+```{r}
+change_package("FormLinkEG", "Add a plot of the equating function with its
+                              confidence band")
+```
+
+packsmith plans the change and shows what is new, what changes and what stays.
+After your yes it writes only what the change touches: other functions keep their
+code word for word, including edits you made yourself. Then every check runs again,
+also those of the functions that stay the same.
+
+```{r}
+undo_change("FormLinkEG")
+```
+
+The version before a change is always kept, and `undo_change()` brings it back. If
+you had already kept the package, the installed version stays in use until you use
+`keep_package()` on the new one.
+
+Packages made before packsmith had `change_package()` have to be made again first.
+The message then shows the request you used.

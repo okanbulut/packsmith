@@ -8,8 +8,10 @@ my_packages()
 }
 \value{
 A data frame with each package's \code{name}, \code{title}, \code{status} (\code{draft},
-\code{kept}, or \code{unfinished} if the build was stopped), the \code{evidence} behind each function's numbers, and when it was
-\code{created}. See \code{\link[=make_package]{make_package()}} for what the evidence labels mean.
+\code{kept}, or \code{unfinished} if the build was stopped), the \code{evidence} behind each
+function's numbers, when it was \code{created}, and its \code{version}. A kept package
+with a changed version that you have not kept yet is listed twice. See
+\code{\link[=make_package]{make_package()}} for what the evidence labels mean.
 }
 \description{
 The packages you have made

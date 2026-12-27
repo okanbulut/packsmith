@@ -28,7 +28,8 @@ make_package("Flag careless survey respondents using long-string,
 ```
 
 Name the packages you want it to build on, such as "with psych and mirt", and it
-always considers them. It also suggests others from anywhere on CRAN.
+always considers them. It also suggests others, from the titles and descriptions of
+everything on CRAN.
 
 You see a plan first: what is reused, what is written, how missing data is
 treated, and how the numbers will be checked. Then:
@@ -39,6 +40,16 @@ keep_package("...")   # install it, and let later packages build on it
 drop_package("...")   # delete it
 my_packages()         # everything you have made
 ```
+
+Not quite what you wanted? Say what should be different:
+
+```r
+change_package("...", "Add a plot of the item curves")
+undo_change("...")    # go back to the version before
+```
+
+Only what the change touches is written again. Every check runs again, and the
+version before is always kept.
 
 ## What the labels mean
 

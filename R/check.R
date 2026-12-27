@@ -106,6 +106,11 @@ install_package <- function(path, lib) {
 # "test-flag_careless-missing.R" is its missing-data test.
 check_file <- function(fun, which) sprintf("test-%s-%s.R", fun, which)
 
+check_parts <- function(files) {
+  part <- regmatches(files, regexec("^test-(.*)-(missing|[0-9]+)\\.R$", files))
+  data.frame(fun = vapply(part, `[`, "", 2), which = vapply(part, `[`, "", 3))
+}
+
 no_results <- function() {
   data.frame(
     fun = character(), which = character(), passed = integer(), failed = integer(),
@@ -148,9 +153,8 @@ run_check_files <- function(path, name, lib) {
       if (any(failed)) paste0(test$name, ": ", test$message[failed])
     }))
     crash <- unlist(lapply(mine, function(test) test$message[test$own]))
-    part <- regmatches(file, regexec("^test-(.*)-(missing|[0-9]+)\\.R$", file))[[1]]
     data.frame(
-      fun = part[2], which = part[3],
+      check_parts(file),
       passed = sum(type == "expectation_success"), failed = sum(type %in% bad),
       skipped = sum(type == "expectation_skip"),
       message = paste(messages, collapse = "\n"), crash = paste(crash, collapse = "\n")
@@ -247,12 +251,11 @@ unconfirmed <- function(plan, fun) {
 }
 
 # What a reader should know besides the label.
-evidence_remarks <- function(plan, results) {
-  labels <- label_evidence(plan, results)
+evidence_remarks <- function(plan, labels, corrected) {
   labels <- labels[labels %in% c("matched", "recovered")]
   remarks <- lapply(stats::setNames(names(labels), names(labels)), function(fun) {
     paste(c(
-      if (any(startsWith(results$revised$file, sprintf("test-%s-", fun)))) {
+      if (fun %in% check_parts(corrected$file)$fun) {
         "a check was corrected"
       },
       if (length(unconfirmed(plan, fun))) "not all of it could be checked"
@@ -370,10 +373,13 @@ check_problems <- function(file, code, fun, against, needs_na, plan) {
 }
 
 # Write the check files in a new conversation that sees the plan, never the code.
-write_checks <- function(plan, chat, path) {
+# After a change, `only` the checks of some functions are written.
+write_checks <- function(plan, chat, path, only = names_of(plan$functions)) {
   chat <- fresh_chat(chat)
-  wanted <- which(vapply(plan$checks, function(check) check$kind != "none", NA))
-  functions <- vapply(plan$functions, function(f) f$name, "")
+  wanted <- which(vapply(plan$checks, function(check) {
+    check$kind != "none" && check$fun %in% only
+  }, NA))
+  functions <- intersect(names_of(plan$functions), only)
   numbered <- vapply(wanted, function(i) {
     check <- plan$checks[[i]]
     paste0(
@@ -385,7 +391,8 @@ write_checks <- function(plan, chat, path) {
   ask <- prompt(
     "checks.md", plan = plan_as_text(plan),
     checks = if (length(wanted)) paste(numbered, collapse = "\n") else "(none)",
-    help = help_as_text(plan, planned_comparisons(plan))
+    functions = paste0(functions, "()", collapse = ", "),
+    help = help_as_text(plan, planned_comparisons(part_of_plan(plan, only)))
   )
 
   code_for <- function(entries, field, value) {

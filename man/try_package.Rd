@@ -17,8 +17,8 @@ drop_package(name, ask = TRUE)
 
 \item{force}{Keep the package even though a check failed.}
 
-\item{ask}{Whether to ask before deleting a package that you kept. Drafts are
-dropped without asking.}
+\item{ask}{Whether to ask before deleting a package that you kept, or one with
+earlier versions. Other drafts are dropped without asking.}
 }
 \value{
 The package's name, invisibly.
@@ -27,7 +27,8 @@ The package's name, invisibly.
 \code{try_package()} loads a draft so that you can use it, without adding it to
 your R library. \code{keep_package()} installs it like any other package and adds
 it to your knowledge base, so that later packages can build on it.
-\code{drop_package()} deletes it.
+\code{drop_package()} deletes it. To go back to the version before a change, use
+\code{\link[=undo_change]{undo_change()}} instead.
 }
 \examples{
 \dontrun{

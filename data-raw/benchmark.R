@@ -1,40 +1,58 @@
-# Five live builds with a real AI model. Costs a little money.
-# Usage: Rscript data-raw/benchmark.R <1-5> [provider]
+# Live builds with a real AI model, for the requests in requests.csv. Costs money:
+# about 10 cents for each request.
+# Usage: Rscript data-raw/benchmark.R <number> [provider]
 # Builds land in the usual drafts folder; set R_USER_DATA_DIR to redirect them.
+# Stands in for a person who approves every plan and installation, but no code that
+# writes files, runs system commands or uses the internet.
 pkgload::load_all(quiet = TRUE)
-requests <- c(
-  careless = "Flag careless survey respondents using long-string, Mahalanobis
-    distance and response time, with a plot",
-  dif = "Mantel-Haenszel DIF analysis for dichotomous items, written from scratch:
-    common odds ratio, the continuity-corrected chi-square with its p-value, the
-    ETS delta, and the ETS A/B/C classification. Match on the total score.",
-  omega = "My own version, written from scratch, of coefficient omega total for a
-    one-factor scale with a bootstrap confidence interval",
-  rasch = "Estimate the Rasch model from scratch by marginal maximum likelihood,
-    giving item difficulties with standard errors and EAP person abilities",
-  equating = "Linear equating of two test forms for an equivalent-groups design,
-    with bootstrap standard errors and a conversion table"
-)
 arguments <- commandArgs(TRUE)
-which <- as.integer(arguments[1])
+id <- as.integer(arguments[1])
 provider <- if (length(arguments) > 1) arguments[2] else "openai"
-request <- gsub("\\s+", " ", requests[[which]])
+requests <- read.csv("data-raw/requests.csv")
+request <- requests$request[requests$id == id]
+
+asked <- character()
+assignInNamespace("choose", function(question, choices) {
+  answer <- if (question == "Run it?") "no" else choices[1]
+  asked <<- c(asked, paste(question, "->", answer))
+  answer
+}, "packsmith")
+assignInNamespace("read_answer", function(question) {
+  asked <<- c(asked, question)
+  "Whatever is most common."
+}, "packsmith")
+install <- install_from_cran
+waited <- 0
+assignInNamespace("install_from_cran", function(packages) {
+  # Builds that run at the same time take turns to install.
+  start <- Sys.time()
+  lock <- file.path(Sys.getenv("PACKSMITH_LOCK", tempdir()), "installing")
+  while (!dir.create(lock, showWarnings = FALSE)) Sys.sleep(1)
+  on.exit(unlink(lock, recursive = TRUE))
+  utils::capture.output(install(packages))
+  waited <<- waited + as.numeric(difftime(Sys.time(), start, units = "mins"))
+}, "packsmith")
 
 started <- Sys.time()
 failure <- NULL
 path <- tryCatch(
-  make_package(request, chat = provider, ask = FALSE),
+  make_package(request, chat = provider, ask = TRUE),
   error = function(e) {
     failure <<- conditionMessage(e)
     NULL
   }
 )
+minutes <- as.numeric(difftime(Sys.time(), started, units = "mins"))
 marker <- if (!is.null(path)) read_marker(path)
+plan <- if (!is.null(path)) saved_plan(path)
 evidence <- unlist(marker$evidence)
-cat("\nRESULT", names(requests)[which], "\n")
-cat("minutes:", round(as.numeric(difftime(Sys.time(), started, units = "mins")), 1), "\n")
-cat("cost:", format(sum(as.numeric(sub("\\$", "", ellmer::token_usage()$price)))), "USD\n")
-cat("repairs:", marker$repairs, " corrected checks:", NROW(marker$corrected_checks), "\n")
-cat("labels:", paste(names(evidence), evidence, collapse = "; "), "\n")
-cat("path:", path, "\n")
-if (!is.null(failure)) cat("STOPPED:", failure, "\n")
+result <- list(
+  id = id, name = marker$name, stopped = failure,
+  minutes = round(minutes - waited, 1), installing = round(waited, 1),
+  cost = sum(as.numeric(sub("\\$", "", ellmer::token_usage()$price))),
+  labels = as.list(evidence), repairs = marker$repairs,
+  corrected = NROW(marker$corrected_checks), errors = marker$errors,
+  uses = planned_uses(plan), compared = planned_comparisons(plan),
+  asked = asked, path = path
+)
+cat("\nRESULT", jsonlite::toJSON(result, auto_unbox = TRUE, null = "null"), "\n")

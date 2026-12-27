@@ -26,7 +26,7 @@ Rules:
     the true values must be recovered, and allow for sampling error with a
     tolerance that a wrong method would fail. Or use a small case that you have
     worked out by hand, and show the working in a comment.
-- `missing`: give one entry for every function in the plan. Put `NA` in the data
+- `missing`: give one entry for each of these functions: {{functions}}. Put `NA` in the data
   and test that the function treats it exactly as the plan says.
 - Call the package's own functions by name, without `library()`. Call everything
   outside base R and testthat as `package::function()`. The packages that the

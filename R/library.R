@@ -44,8 +44,10 @@ forget_loaded <- function(name) {
 #' The packages you have made
 #'
 #' @return A data frame with each package's `name`, `title`, `status` (`draft`,
-#'   `kept`, or `unfinished` if the build was stopped), the `evidence` behind each function's numbers, and when it was
-#'   `created`. See [make_package()] for what the evidence labels mean.
+#'   `kept`, or `unfinished` if the build was stopped), the `evidence` behind each
+#'   function's numbers, when it was `created`, and its `version`. A kept package
+#'   with a changed version that you have not kept yet is listed twice. See
+#'   [make_package()] for what the evidence labels mean.
 #' @export
 my_packages <- function() {
   rows <- lapply(made_here(), function(path) {
@@ -61,16 +63,30 @@ my_packages <- function() {
       status = marker$status %||% "draft",
       evidence = paste0(names(evidence), ": ", evidence, noted, recycle0 = TRUE) |>
         paste(collapse = ", "),
-      created = marker$created %||% ""
+      created = marker$created %||% "", version = version_of(path)
     )
   })
   if (length(rows) == 0) {
     return(data.frame(
       name = character(), title = character(), status = character(),
-      evidence = character(), created = character()
+      evidence = character(), created = character(), version = character()
     ))
   }
   do.call(rbind, rows)
+}
+
+# Where a kept package is installed, or NULL if what is there is something else.
+installed_copy <- function(path) {
+  marker <- read_marker(path)
+  installed <- file.path(marker$library, basename(path))
+  ours <- tryCatch(
+    identical(
+      unname(read.dcf(file.path(installed, "DESCRIPTION"), "Config/packsmith/id")[1, 1]),
+      marker$id
+    ),
+    error = function(e) FALSE, warning = function(w) FALSE
+  )
+  if (ours) installed
 }
 
 #' Try, keep or drop a package you made
@@ -78,12 +94,13 @@ my_packages <- function() {
 #' `try_package()` loads a draft so that you can use it, without adding it to
 #' your R library. `keep_package()` installs it like any other package and adds
 #' it to your knowledge base, so that later packages can build on it.
-#' `drop_package()` deletes it.
+#' `drop_package()` deletes it. To go back to the version before a change, use
+#' [undo_change()] instead.
 #'
 #' @param name The package's name, as shown by [my_packages()].
 #' @param force Keep the package even though a check failed.
-#' @param ask Whether to ask before deleting a package that you kept. Drafts are
-#'   dropped without asking.
+#' @param ask Whether to ask before deleting a package that you kept, or one with
+#'   earlier versions. Other drafts are dropped without asking.
 #' @return The package's name, invisibly.
 #' @export
 #' @examples
@@ -124,9 +141,14 @@ keep_package <- function(name, force = FALSE) {
            {.code keep_package(\"{name}\", force = TRUE)}."
     ))
   }
-  lib <- .libPaths()[1]
+  # The version that you kept before, if there is one, makes room for this one.
+  kept <- file.path(kept_dir(), name)
+  replaced <- if (dir.exists(kept)) version_of(kept)
+  ours <- if (dir.exists(kept)) installed_copy(kept)
+  lib <- if (length(ours)) dirname(ours) else .libPaths()[1]
   forget_loaded(name)
-  if (nzchar(system.file(package = name)) || file.exists(file.path(lib, name))) {
+  if (is.null(ours) &&
+      (nzchar(system.file(package = name)) || file.exists(file.path(lib, name)))) {
     cli::cli_abort(c(
       "Another package called {.pkg {name}} is already installed.",
       i = "Nothing was changed. Remove that package first if you no longer need it."
@@ -144,17 +166,23 @@ keep_package <- function(name, force = FALSE) {
   )
   install_package(path, lib)
 
-  dir.create(kept_dir(), recursive = TRUE, showWarnings = FALSE)
-  kept <- file.path(kept_dir(), name)
-  file.rename(path, kept)
+  if (length(replaced)) set_aside(kept)
+  move_folder(path, kept)
   unlink(file.path(draft_library(), name), recursive = TRUE)
   write_marker(kept, status = "kept", id = id, library = lib)
   if (file.exists(kb_path())) {
     con <- kb_open()
     on.exit(DBI::dbDisconnect(con))
-    kb_add_made(con, kept)
+    if (length(replaced)) kb_remove(con, name)
+    kb_add_kept(con)
   }
-  cli::cli_inform(c(v = "Kept. Use it with {.code library({name})}."))
+  cli::cli_inform(c(
+    v = "Kept. Use it with {.code library({name})}.",
+    if (length(replaced)) {
+      c(i = "It replaces version {replaced}. To get that one back, use
+             {.code undo_change(\"{name}\")}.")
+    }
+  ))
   invisible(name)
 }
 
@@ -163,30 +191,30 @@ keep_package <- function(name, force = FALSE) {
 #' @export
 drop_package <- function(name, ask = TRUE) {
   path <- find_made(name)
+  earlier <- length(list.dirs(earlier_dir(name), recursive = FALSE)) > 0
+  and_earlier <- if (earlier) " and its earlier versions"
   if (!is_kept(path)) {
+    has_kept <- dir.exists(file.path(kept_dir(), name))
+    question <- paste0("Delete ", name, and_earlier, "? undo_change() goes back one version instead.")
+    if (ask && earlier && !has_kept && choose(question, c("yes", "no")) == "no") {
+      cli::cli_inform("{.pkg {name}} was not deleted.")
+      return(invisible(name))
+    }
     forget_loaded(name)
     unlink(c(path, file.path(draft_library(), name)), recursive = TRUE)
+    if (!has_kept) unlink(earlier_dir(name), recursive = TRUE)
     cli::cli_inform(c(v = "Dropped the draft {.pkg {name}}."))
     return(invisible(name))
   }
 
-  question <- paste0("Delete the kept package ", name, " and its source?")
+  question <- paste0("Delete the kept package ", name, ", its source", and_earlier, "?")
   if (ask && choose(question, c("yes", "no")) == "no") {
     cli::cli_inform("{.pkg {name}} was not deleted.")
     return(invisible(name))
   }
-  marker <- read_marker(path)
-  installed <- file.path(marker$library, name)
-  ours <- tryCatch(
-    identical(
-      unname(read.dcf(file.path(installed, "DESCRIPTION"), "Config/packsmith/id")[1, 1]),
-      marker$id
-    ),
-    error = function(e) FALSE, warning = function(w) FALSE
-  )
+  installed <- installed_copy(path)
   forget_loaded(name)
-  if (ours) unlink(installed, recursive = TRUE)
-  unlink(path, recursive = TRUE)
+  unlink(c(installed, path, earlier_dir(name)), recursive = TRUE)
   if (file.exists(kb_path())) {
     con <- kb_open()
     on.exit(DBI::dbDisconnect(con))

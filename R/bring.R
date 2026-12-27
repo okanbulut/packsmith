@@ -64,3 +64,50 @@ describe_package <- function(package, queries, con, n = 8, others = 250) {
     }
   ), collapse = "\n")
 }
+
+# ---- Finding packages by their titles ----------------------------------------
+
+# Search the titles and descriptions of all CRAN packages outside the psychometric
+# set, whose functions kb_search() covers. How many other packages rely on one
+# counts a little, which brings the established ones to the top.
+kb_packages <- function(queries, con, each = 8, most = 20) {
+  DBI::dbExecute(con, "CREATE VIRTUAL TABLE IF NOT EXISTS about USING fts5
+    (name, title, description, tokenize = 'porter unicode61')")
+  DBI::dbExecute(con, "INSERT INTO about SELECT name, title, description FROM packages
+    WHERE source = 'cran' AND psychometric = 0 AND NOT EXISTS (SELECT 1 FROM about)")
+  found <- lapply(queries, function(query) {
+    words <- query_words(query)
+    if (length(words) == 0) return(NULL)
+    rows <- DBI::dbGetQuery(con, "
+      SELECT name, title, description, -bm25(about, 2, 5, 1) AS relevance,
+        (SELECT COUNT(*) FROM edges e WHERE e.to_id = name AND e.type = 'depends') AS users
+      FROM about WHERE about MATCH ? ORDER BY relevance DESC LIMIT 300",
+      list(paste0('"', words, '"', collapse = " OR "))
+    )
+    score <- rows$relevance / max(rows$relevance, 1e-9) + 0.2 * log1p(rows$users)
+    rows <- utils::head(rows[order(-score), ], each)
+    rows$rank <- seq_len(nrow(rows))
+    rows
+  })
+  found <- do.call(rbind, found)
+  if (is.null(found)) return(data.frame(name = character()))
+  found <- found[order(found$rank), ]
+  found <- utils::head(found[!duplicated(found$name), ], most)
+  rownames(found) <- NULL
+  found[c("name", "title", "description", "users")]
+}
+
+# Let the AI choose from what the titles bring up. NULL if they bring up nothing.
+pick_packages <- function(queries, chat, con) {
+  found <- kb_packages(queries, con)
+  if (nrow(found) == 0) return(NULL)
+  text <- paste0(
+    "- ", found$name, " (used by ", found$users, " packages): ", found$title, ". ",
+    substr(ifelse(is.na(found$description), "", found$description), 1, 160),
+    collapse = "\n"
+  )
+  type <- ellmer::type_object(
+    packages = ellmer::type_array(ellmer::type_string("Name of a package."))
+  )
+  as.list(ask_ai(chat, prompt("pick.md", packages = text), type)$packages)
+}

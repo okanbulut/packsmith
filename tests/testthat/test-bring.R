@@ -38,6 +38,7 @@ using <- function(..., against = NULL, left_out = NULL) {
 }
 
 phrase <- "two parameter logistic model"
+pick_reply <- function(...) list(packages = list(...))
 
 test_that("a package named in the request is offered even if the search ranks it low", {
   got <- plan_with(look_reply(phrase, named = list("mirt")), using("mirt::mirt"))
@@ -138,7 +139,7 @@ test_that("a named package that is installed but not on CRAN can be used", {
 })
 
 test_that("the AI sees which words of the request are names of packages", {
-  got <- plan_with(look_reply(phrase, named = list("mirt")),
+  got <- plan_with(look_reply(phrase, named = list("mirt")), pick_reply(),
                    using("mirt::mirt"), request = "Fit mirt to zoo visitors, by crowds")
   expect_match(got$log$prompts[1], "mirt", fixed = TRUE)
   expect_match(got$log$prompts[1], "zoo (Regular Series)", fixed = TRUE)
@@ -166,4 +167,53 @@ test_that("a function given instead of a package still names the package", {
 
 test_that("a request without any package name can be planned", {
   expect_equal(names_in_request("12 + 5", local_crowded_kb()), "(none)")
+})
+
+# ---- Suggestions from the titles of all CRAN packages --------------------------
+
+local_cran_kb <- function(env = parent.frame()) {
+  con <- local_crowded_kb(env)
+  packages <- rbind(
+    package_row("survey", title = "Analysis of Complex Survey Samples",
+                description = "Means and totals with sampling weights.", psychometric = 0L),
+    package_row("newsurvey", title = "Complex Survey Samples", psychometric = 0L),
+    package_row("surveyIRT", title = "Item Response Theory for Complex Survey Samples"),
+    package_row("friend", psychometric = 0L), package_row("fan", psychometric = 0L)
+  )
+  packages$depends <- list(character(), character(), character(), "survey", "survey")
+  kb_fill(con, packages, function_row("surveyIRT::fit", "Fit", "", "|fit|"))
+  con
+}
+
+test_that("packages are found by their title, and the established ones come first", {
+  con <- local_cran_kb()
+  found <- kb_packages(c("complex survey samples", "sampling weights"), con)
+  expect_equal(found$name, c("survey", "newsurvey"))
+  expect_equal(found$users, c(2, 0))
+  expect_equal(nrow(kb_packages("nothing like this", con)), 0)
+  expect_equal(nrow(kb_packages("12 + 5", con)), 0)
+})
+
+test_that("the AI chooses among matching packages, and its choice is read from CRAN", {
+  cran <- local_fake_cran()
+  got <- suppressMessages(plan_with(
+    look_reply("complex survey samples", suggested = list("zoo")), pick_reply("survey"),
+    using("survey::fit_rasch"), request = "Weighted item means", con = local_cran_kb()
+  ))
+  expect_match(got$log$prompts[2], "survey (used by 2 packages): Analysis of Complex Survey Samples",
+               fixed = TRUE)
+  expect_match(got$log$prompts[2], "newsurvey", fixed = TRUE)
+  expect_match(got$log$prompts[3], "survey::fit_rasch", fixed = TRUE)
+  # The choice replaces what was suggested before the AI saw the matches.
+  expect_equal(cran$names, "survey")
+})
+
+test_that("choosing none is fine", {
+  cran <- local_fake_cran()
+  got <- plan_with(
+    look_reply("complex survey samples", suggested = list("zoo")), pick_reply(),
+    using("mirt::mirt"), request = "Weighted item means", con = local_cran_kb()
+  )
+  expect_length(got$plan$functions, 1)
+  expect_length(cran$names, 0)
 })

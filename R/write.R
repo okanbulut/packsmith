@@ -156,7 +156,7 @@ names_called <- function(e) {
   })))
 }
 
-files_problems <- function(files, plan) {
+files_problems <- function(files, plan, new = names(files)) {
   planned <- vapply(plan$functions, function(f) f$name, "")
   reused <- Filter(function(id) {
     !split_ids(id)$package %in% base_packages()
@@ -171,7 +171,7 @@ files_problems <- function(files, plan) {
       sprintf("The plan reuses %s(), but the code does not.", setdiff(reused, called))
     },
     sprintf("There is no code for %s().", setdiff(planned, names(files))),
-    unlist(Map(function(name, code) code_problems(name, code, plan), names(files), files))
+    unlist(Map(function(name, code) code_problems(name, code, plan), new, files[new]))
   )
 }
 
@@ -186,7 +186,11 @@ ask_for_code <- function(chat, ask, plan, current = list(), tries = 3) {
       names(files) <- sub("\\(.*", "", vapply(reply$functions, function(f) f$name, ""))
       replace_all(current, files[names(files) %in% planned])
     },
-    problems_in = function(files) files_problems(files, plan),
+    # Code that stays as it was is not the AI's to correct.
+    problems_in = function(files) {
+      same <- vapply(names(files), function(name) identical(files[[name]], current[[name]]), NA)
+      files_problems(files, plan, names(files)[!same])
+    },
     failure = "The AI could not write usable code.", tries = tries
   )
 }
@@ -219,7 +223,7 @@ write_description <- function(path, plan, imports) {
   fields <- c(
     Package = plan$name,
     Title = squish(plan$title),
-    Version = "0.0.1",
+    Version = plan$version %||% "0.0.1",
     "Authors@R" = paste(format(author, style = "R"), collapse = "\n    "),
     Description = paste0(
       sub("\\.?$", ".", gsub("[[:space:]]+", " ", paste(
@@ -268,7 +272,7 @@ write_package <- function(plan, chat, dir) {
   writeLines(c("^\\.packsmith$", "^\\.Rbuildignore$"), file.path(path, ".Rbuildignore"))
   write_marker(
     path, name = plan$name, title = plan$title, description = plan$description,
-    status = "unfinished", evidence = list(), created = format(Sys.time(), "%Y-%m-%d %H:%M")
+    plan = plan_as_text(plan), status = "unfinished", evidence = list(), created = format(Sys.time(), "%Y-%m-%d %H:%M")
   )
   path
 }

@@ -24,7 +24,7 @@ local_draft <- function(evidence = list(average = "matched"), status = "draft",
 test_that("drafts are listed with their evidence", {
   local_draft()
   got <- my_packages()
-  expect_named(got, c("name", "title", "status", "evidence", "created"))
+  expect_named(got, c("name", "title", "status", "evidence", "created", "version"))
   expect_equal(got$name, "toypkg")
   expect_equal(got$status, "draft")
   expect_equal(got$evidence, "average: matched")
