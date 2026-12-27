@@ -6,10 +6,11 @@
   and write new code only for what is missing. Give them as "package::function".
   Use only functions listed above (also those after "also has"), or functions in R's
   own packages (stats, utils, graphics, grDevices, methods). ggplot2 is allowed for
-  plots. Where several would do equally well, prefer one marked "installed", and then
-  one whose package many others use: it is better tested and easier to install. Choose
-  one that no other package uses only if no other does the job. This holds for
-  `against` too. If the researcher asked for something written from scratch, do not
+  plots. A function made for exactly this job comes first, even if few others use its
+  package: a general one that would have to be bent to it often cannot do all of it.
+  Where several would do equally well, prefer one marked "installed", and then
+  one whose package many others use: it is better tested and easier to install.
+  This holds for `against` too. If the researcher asked for something written from scratch, do not
   reuse a function that does that job.
 - Use the standard form of a method. Do not add restrictions that the researcher
   did not ask for, such as fixing a quantity that is normally estimated. Say in
