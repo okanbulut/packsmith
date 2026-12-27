@@ -60,10 +60,12 @@ version before is always kept.
 | `unverified` | Runs, but nothing confirms the numbers |
 | `failed` | A check did not pass. The code or the check is wrong, so look at both first |
 
-Every check in the plan must pass for `matched` or `recovered`. The checks are
+Every check that could be written must pass for `matched` or `recovered`. If one could
+not be written, the label says `(not all of it could be checked)`. The checks are
 written from the plan by a separate AI conversation that never sees the code. If
 one fails, it is reworked once without showing what the code returned, because
-the check itself can contain a slip. It may not be made less strict. A check that
+the check itself can contain a slip. Its author sees only what the existing functions
+returned. It may not be made less strict. A check that
 crashes before comparing anything may be mended further. Corrections are shown
 before and after, and noted beside the label, as in `matched (a check was
 corrected)`. The author of the code can never change a check, and the code may
