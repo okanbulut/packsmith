@@ -23,7 +23,10 @@ Rules:
     the numbers. Take care that both use the same definition, scale and
     direction, and that you extract the right part of each result. Existing
     functions often round what they return, or stop their search a little earlier, so
-    use `tolerance = 0.002` unless the plan gives a reason for another one.
+    use `tolerance = 0.002` unless the plan gives a reason for another one. Methods that
+    search or sample at random, such as Metropolis-Hastings, the bootstrap or random
+    splits, never agree that closely, with others or with themselves: allow them half a
+    standard error of the estimate.
   - If the function named in `against` does not return what the check is about, or
     needs something that the data cannot give, say why in `cannot`. Then confirm the
     same numbers with known answers, or with your own calculation in base R. Never

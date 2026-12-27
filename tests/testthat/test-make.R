@@ -9,6 +9,18 @@ test_that("a description becomes a checked draft", {
   expect_equal(basename(path), "toypkg")
 })
 
+test_that("a package may be written without building on any other", {
+  local_home()
+  plan <- average_plan(checks = list(list(
+    fun = "average", kind = "recover", against = NULL, description = "The mean of 1, 2, 6 is 3."
+  )))
+  checks <- average_checks()
+  checks$checks[[1]]$code <- 'test_that("mean", { expect_equal(average(c(1, 2, 6)), 3) })'
+  chat <- fake_chat(list(look_reply("mean"), plan, average_code(), checks))
+  quietly(make_package("Average scores", chat = chat, ask = FALSE))
+  expect_equal(my_packages()$evidence, "average: recovered")
+})
+
 test_that("the report states the evidence and what to do next", {
   local_home()
   chat <- fake_chat(list(look_reply("mean"), average_plan(), average_code(), average_checks()))

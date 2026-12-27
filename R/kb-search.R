@@ -114,7 +114,8 @@ kb_search <- function(query, n = 10, package = NULL, con = NULL) {
 }
 
 split_ids <- function(ids) {
-  parts <- strsplit(ids, "::", fixed = TRUE)
+  # A plan that builds on nothing has no ids at all.
+  parts <- strsplit(as.character(ids), "::", fixed = TRUE)
   data.frame(
     package = vapply(parts, `[`, "", 1),
     name = vapply(parts, function(x) if (length(x) == 2) x[2] else NA_character_, "")

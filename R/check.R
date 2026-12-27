@@ -114,8 +114,8 @@ check_parts <- function(files) {
 no_results <- function() {
   data.frame(
     fun = character(), which = character(), passed = integer(), failed = integer(),
-    skipped = integer(), message = character(), crash = character(), blind = logical(),
-    seen = character(), reused = character()
+    skipped = integer(), message = character(), crash = character(),
+    disagreed = logical(), blind = logical(), seen = character(), reused = character()
   )
 }
 
@@ -187,18 +187,33 @@ watch_check <- function(file, path, name, fun, lib) {
 
 # Whether a check that passed would also pass with other numbers. It then confirms
 # nothing, whatever it compares. Counts are left alone if there is anything else to
-# change, because the right number of rows says nothing about a calculation.
+# change, because the right number of rows says nothing about a calculation. A place
+# that holds a fraction in any call is not a count, even if it is 0 in another.
 is_blind <- function(file, name, fun, lib) {
   tryCatch(run_child(function(file, name, fun) {
     space <- asNamespace(name)
     original <- space[[fun]]
     changed <- FALSE
-    change <- function(x, pick) {
+    fractions <- character()
+    is_number <- function(x) (is.numeric(x) || (is.logical(x) && all(is.na(x)))) && length(x)
+    within <- function(x, at, visit) {
+      part <- if (is.null(names(x))) seq_along(x) else names(x)
+      x <- unclass(x)
+      lapply(seq_along(x), function(i) visit(x[[i]], paste0(at, "$", part[i])))
+    }
+    note <- function(x, at = "") {
+      if (is.list(x)) {
+        within(x, at, note)
+      } else if (is_number(x) && (anyNA(x) || any(x != round(x)))) {
+        fractions <<- union(fractions, at)
+      }
+    }
+    change <- function(x, all, at = "") {
       if (is.list(x)) {
         kept <- attributes(x)
-        x <- lapply(unclass(x), change, pick = pick)
+        x <- within(x, at, function(x, at) change(x, all, at))
         attributes(x) <- kept
-      } else if ((is.numeric(x) || (is.logical(x) && all(is.na(x)))) && length(x) && pick(x)) {
+      } else if (is_number(x) && (all || at %in% fractions)) {
         changed <<- TRUE
         x[] <- ifelse(is.na(x), 1, 2 * x + 1)
       }
@@ -208,20 +223,27 @@ is_blind <- function(file, name, fun, lib) {
       call <- sys.call()
       call[[1]] <- original
       value <- eval(call, parent.frame())
+      note(value)
       changed <<- FALSE
-      other <- change(value, function(x) anyNA(x) || any(x != round(x)))
-      if (changed) other else change(value, function(x) TRUE)
+      other <- change(value, all = FALSE)
+      if (changed) other else change(value, all = TRUE)
     }
     unlockBinding(fun, space)
     assign(fun, altered, envir = space)
-    out <- testthat::test_file(
-      file, package = name, load_package = "installed", reporter = "silent",
-      stop_on_failure = FALSE
-    )
-    type <- unlist(lapply(out, function(test) lapply(test$results, function(r) class(r)[1])))
-    changed && !any(type %in% c("expectation_failure", "expectation_error"))
+    repeat {
+      known <- fractions
+      out <- testthat::test_file(
+        file, package = name, load_package = "installed", reporter = "silent",
+        stop_on_failure = FALSE
+      )
+      type <- unlist(lapply(out, function(test) lapply(test$results, function(r) class(r)[1])))
+      noticed <- any(type %in% c("expectation_failure", "expectation_error"))
+      # Later calls may have shown that an earlier one held no count.
+      if (noticed || length(fractions) == length(known)) break
+    }
+    changed && !noticed
   }, list(file = file, name = name, fun = fun), libpath = c(lib, .libPaths()),
-  timeout = time_limit() / 2), error = function(e) FALSE)
+  timeout = time_limit()), error = function(e) FALSE)
 }
 
 run_check_files <- function(path, name, lib) {
@@ -293,6 +315,9 @@ run_check_files <- function(path, name, lib) {
       }
     }))
     crash <- unlist(lapply(mine, function(test) test$message[test$own]))
+    disagreed <- any(unlist(lapply(mine, function(test) {
+      test$type == "expectation_failure" & !test$own
+    })))
     about <- check_parts(file)
     passed <- sum(type == "expectation_success")
     failed <- sum(type %in% bad)
@@ -310,7 +335,8 @@ run_check_files <- function(path, name, lib) {
     data.frame(
       about, passed = passed, failed = failed, skipped = skipped,
       message = paste(messages, collapse = "\n"), crash = paste(crash, collapse = "\n"),
-      blind = blind, seen = watched$seen %||% "", reused = watched$reused %||% ""
+      disagreed = disagreed, blind = blind, seen = watched$seen %||% "",
+      reused = watched$reused %||% ""
     )
   })
   do.call(rbind, rows)
@@ -709,26 +735,29 @@ is_looser <- function(new, old) {
 
 # A failing check may itself be wrong. Have it reworked once, in a conversation
 # that sees neither the code nor what it returned, so that a check can be
-# corrected but not bent to fit. Every correction is recorded in `revised`.
-recheck <- function(path, plan, results, chat, approve = refuse_risky, full = TRUE) {
-  again <- which(results$results$failed > 0 | results$results$blind)
-  spent <- character()
+# corrected but not bent to fit. Every correction is recorded in `revised`, and the
+# checks that may not be corrected again in `spent`.
+recheck <- function(path, plan, results, chat, approve = refuse_risky, full = TRUE,
+                    again = which(results$results$failed > 0 | results$results$blind)) {
   for (round in 1:3) {
     if (length(again) == 0) break
-    before <- results$revised
+    before <- nrow(results$revised)
     tests <- results$results[again, ]
-    disagreed <- !nzchar(tests$crash)
-    spent <- c(spent, check_file(tests$fun, tests$which)[disagreed])
+    asked <- check_file(tests$fun, tests$which)[tests$disagreed]
+    spent <- results$spent
     results <- recheck_once(path, plan, results, again, chat, approve, full)
-    if (nrow(results$revised) == nrow(before)) break
-    # A check that disagreed gets one chance. One that crashed before comparing
-    # anything has shown nothing yet, so it may be mended further.
-    again <- which(
-      nzchar(results$results$crash) &
-        !check_file(results$results$fun, results$results$which) %in% spent
-    )
+    new <- utils::tail(results$revised$file, nrow(results$revised) - before)
+    results$spent <- c(spent, intersect(asked, new))
+    if (length(new) == 0) break
+    again <- which(nzchar(results$results$crash) & !is_spent(results))
   }
   results
+}
+
+# A check that disagreed gets one chance. One that crashed before comparing anything
+# has shown nothing yet, so it may be mended further.
+is_spent <- function(results) {
+  check_file(results$results$fun, results$results$which) %in% results$spent
 }
 
 recheck_once <- function(path, plan, results, rows, chat, approve, full) {
@@ -805,12 +834,14 @@ problems_as_text <- function(results) {
   ), collapse = "\n\n")
 }
 
-# Ask for better code until the checks pass, at most `max` times. Only the code
-# changes: its author never touches the checks.
+# Ask for better code until the checks pass, at most `max` times. Its author never
+# touches the checks. But a repair may bring to light that a check has an error of its
+# own, which no code can satisfy. That is a matter for `checker`, as in recheck().
 repair_package <- function(path, plan, results, chat, max = 3,
-                           approve = refuse_risky, full = TRUE) {
+                           approve = refuse_risky, full = TRUE, checker = NULL) {
   results$repairs <- 0
   revised <- results$revised
+  spent <- results$spent
   best <- list(files = read_code(path), results = results)
   while (results$repairs < max && nzchar(problems_as_text(results))) {
     current <- read_code(path)
@@ -826,9 +857,17 @@ repair_package <- function(path, plan, results, chat, max = 3,
     write_code(path, files)
     write_description(path, plan, imports_of(files))
     results <- run_checks(path, approve, full)
-    results$repairs <- repairs
     results$revised <- revised
-    if (!is_worse(results, best$results)) best <- list(files = files, results = results)
+    results$spent <- spent
+    broken <- which(results$results$failed > 0 & nzchar(results$results$crash) & !is_spent(results))
+    if (!is.null(checker) && length(broken)) {
+      results <- recheck(path, plan, results, checker, approve, full, again = broken)
+    }
+    results$repairs <- repairs
+    mended <- nrow(results$revised) > nrow(revised)
+    revised <- results$revised
+    spent <- results$spent
+    if (mended || !is_worse(results, best$results)) best <- list(files = files, results = results)
   }
   if (is_worse(results, best$results)) {
     write_code(path, best$files)

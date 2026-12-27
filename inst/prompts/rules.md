@@ -21,6 +21,9 @@
   and limits. Name them in `returns`, because only returned values can be checked. Do
   not plan checks of the drawing itself.
 - Do not give functions an argument for the random seed. Users call `set.seed()`.
+- `arguments`: say exactly what to write, because the checks are written from the plan
+  alone. For a list, a formula or a code, give an example, such as
+  `list("x -> m" = "w")`.
 - `missing`: say exactly what the function does with missing responses (NA).
   Real response data nearly always has some.
 - `checks`: give at least one check per function, saying how its numbers can be
@@ -34,6 +37,9 @@
     function finds them, or use a small case whose answer can be worked out by
     hand.
   - `none`: nothing can confirm it, such as the look of a plot.
+  Check the very thing that was asked for, not only a simpler case of it. If a model is
+  to explain responses by characteristics of persons and of items, simulate data with a
+  known effect of each, and confirm that both are found.
   Do not promise exact agreement in `description`: existing functions round their
   results, and two programs stop their search at slightly different points.
 - Write descriptions in plain English for a researcher, not a programmer.

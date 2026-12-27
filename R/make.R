@@ -145,7 +145,7 @@ finish_build <- function(plan, chat, coder, path, approve, corrected = no_revisi
   }
   if (nzchar(problems_as_text(results))) {
     cli::cli_inform(c(">" = "Repairing the code"))
-    results <- repair_package(path, plan, results, coder, approve = approve)
+    results <- repair_package(path, plan, results, coder, approve = approve, checker = chat)
   }
   # A check that would not notice wrong numbers does not count.
   for (number in results$results$which[results$results$blind]) {

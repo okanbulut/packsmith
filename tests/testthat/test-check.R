@@ -423,6 +423,22 @@ test_that("a check that looks at the numbers is not suspected", {
   ))
 })
 
+test_that("a number that happens to be whole is still a number", {
+  # A p value of exactly 0 looks like a count, but in another call it is a fraction.
+  code <- "average <- function(x) list(z = mean(x) + 0.25, n = length(x), p = if (mean(x) > 2) 0 else 0.6)"
+  high <- "expect_lt(average(c(5, 6))$p, 0.05)"
+  low <- "expect_gt(average(c(1, 2))$p, 0.05)"
+  blind <- function(...) {
+    toy <- local_toy_package(code, list("test-average-1.R" = c('test_that("p", {', ..., "})")))
+    results <- run_checks(toy$path, full = FALSE)$results
+    expect_equal(results$failed, 0)
+    results$blind
+  }
+  expect_false(blind(low, high))
+  expect_false(blind(high, low))
+  expect_true(blind("expect_equal(average(c(5, 6))$n, 2)", low))
+})
+
 test_that("the author of the code sees what the functions it calls returned", {
   toy <- local_toy_package(
     c("average <- function(x) {", "  warning('No mean found.')",
@@ -528,6 +544,36 @@ test_that("a check that crashes in its own code is told why, and tried again", {
   expect_match(chat$log$prompts[2], "second slip")
   expect_equal(results$revised$mistake, c("It is a list.", "That was wrong too."))
   expect_equal(label_evidence(toy$plan, results), c(average = "matched"))
+})
+
+test_that("a check whose own error shows only after a repair is mended then", {
+  local_mocked_bindings(run_package_check = function(path) {
+    list(errors = character(), warnings = character())
+  })
+  check <- function(line) c(
+    'test_that("mean", {', "  got <- average(c(1, 2, 6))", line,
+    "  expect_equal(got, base::mean(c(1, 2, 6)))", "})"
+  )
+  build <- function(code, ...) {
+    toy <- local_toy_package("average <- function(x) stop('inner trouble')",
+                             list("test-average-1.R" = check("  list(1)[, 1]")))
+    chat <- fake_chat(list(list(files = list()), ...))
+    header <- c("#' Average", "#' @param x Scores.", "#' @return One number.", "#' @export")
+    coder <- fake_chat(lapply(code, function(x) code_reply(c(header, x), "average")))
+    done <- suppressMessages(finish_build(toy$plan, chat, coder, toy$path, refuse_risky))
+    list(done = done, chat = chat, coder = coder)
+  }
+  mended <- recheck_reply(check(character()), "It is a list.")
+  got <- build(right, mended)
+  expect_match(got$chat$log$prompts[2], "incorrect number of dimensions")
+  expect_equal(got$done$evidence, c(average = "matched"))
+  expect_equal(got$done$results$revised$mistake, "It is a list.")
+  expect_length(got$coder$log$prompts, 1)
+
+  # Once it works, it may show that the code needs another repair.
+  got <- build(c("average <- function(x) 4.5", right), mended)
+  expect_equal(got$done$evidence, c(average = "matched"))
+  expect_equal(got$done$results$repairs, 2)
 })
 
 test_that("an error inside the package is not shown to the author of the checks", {
