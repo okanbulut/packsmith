@@ -101,7 +101,8 @@ What these tests taught us:
 - These steps catch accidents and obvious problems. **They are not a security
   sandbox**: code written to get around them could.
 - Deleting a package you kept asks first, unless you set `ask = FALSE`.
-- packsmith has been run on Linux only, not yet on Windows or macOS.
+- packsmith's own tests run on Windows, Mac and Linux after every change to its
+  code. Complete builds with a real AI have been tried on Linux only.
 
 ## The knowledge base
 

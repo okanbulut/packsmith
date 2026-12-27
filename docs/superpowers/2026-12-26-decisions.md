@@ -65,3 +65,8 @@ Each line gives the decision, the reason, and what it costs if it is wrong.
 - repairs leaving a package worse — test-check "a repair never leaves the package worse than it was" RED→GREEN
 - "update it and try again" — test-write "an updated package is recognised without restarting R" RED→GREEN
 - partial downloads replacing a good knowledge base — test-cran "missing help pages are tried again..." RED→GREEN, suite 417/417
+
+## Fixed after testing on Windows and Mac (2026-12-27)
+
+- a settings file that names another startup file (R_PROFILE_USER) replaced the one callr gives a child session, on any system: errors were lost and the person's own .Rprofile was loaded — test-check "settings that name another startup file do not reach a child session" RED→GREEN
+- tests compared and pasted temporary paths in a form that differs on Windows and Mac — tests only, no change to packsmith
