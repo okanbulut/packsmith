@@ -1,7 +1,7 @@
 <div class="opening">
 <div>
 <div class="headline" role="heading" aria-level="1">R packages, made to order</div>
-<p>Describe a psychometric analysis in plain language. packsmith reuses what fits from 587 packages on CRAN, writes the rest, and checks the numbers.</p>
+<p>Describe a psychometric analysis in plain language, and packsmith builds a customized package on demand. It reuses what fits from 587 packages on CRAN, writes the rest, and checks the numbers.</p>
 </div>
 <img src="logo.svg" alt="">
 </div>
