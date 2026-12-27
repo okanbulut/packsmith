@@ -120,6 +120,7 @@ plan_change <- function(old, change, chat, con) {
     failure = "The AI could not produce a usable plan for this change.",
     hint = c(i = "Nothing was changed. Try again, or describe the change in more detail.")
   )
+  plan$named <- found$named
   add_reference(
     new_plan(plan, paste0(old$description, "\n\nLater change: ", change)), con
   )

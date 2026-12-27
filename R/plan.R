@@ -250,6 +250,7 @@ plan_package <- function(description, chat = NULL, con = NULL) {
     failure = "The AI could not produce a usable plan.",
     hint = c(i = "Try again, or describe the package in more detail.")
   )
+  plan$named <- found$named
   add_reference(new_plan(plan, description), con)
 }
 

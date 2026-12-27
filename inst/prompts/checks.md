@@ -30,7 +30,9 @@ Rules:
     test something else instead, such as the number of rows.
   - For a `recover` check, simulate data from known values, with enough data that
     the true values must be recovered, and allow for sampling error with a
-    tolerance that a wrong method would fail. Or use a small case that you have
+    tolerance that a wrong method would fail. The `tolerance` of `expect_equal()` is
+    relative: 0.05 around a true value of 0.10 allows only 0.005. For an estimate
+    within 0.05 of the truth, write `expect_lt(max(abs(estimate - truth)), 0.05)`. Or use a small case that you have
     worked out by hand, and show the working in a comment. A quantity calculated from
     estimates, such as information or a score, may be compared closely only with the
     formula at those same estimates, not at the true values.

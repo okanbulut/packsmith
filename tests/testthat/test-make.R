@@ -154,6 +154,63 @@ test_that("a package that cannot be installed leads to another plan", {
   expect_equal(my_packages()$evidence, "average: matched")
 })
 
+test_that("a package that is only compared with may not bring in many others", {
+  local_home()
+  con <- kb_open()
+  packages <- package_row("heavy")
+  packages$depends <- list(character())
+  kb_fill(con, packages, function_row("heavy::m", "Mean of scores", "", "|m|"))
+  DBI::dbDisconnect(con)
+  local_mocked_bindings(
+    comes_with = function(packages) stats::setNames(rep(36L, length(packages)), packages),
+    install_from_cran = function(packages) stop("nothing should be installed")
+  )
+  withr::defer(session$broken <- character())
+  plan <- average_plan(checks = list(one_check("average", "heavy::m")))
+  chat <- fake_chat(c(
+    list(look_reply("mean"), plan, look_reply("mean")),
+    list(average_plan(), average_code(), average_checks())
+  ))
+  local_answers("yes", "yes")
+  said <- testthat::capture_messages(utils::capture.output(
+    make_package("Average scores", chat = chat, ask = TRUE)
+  ))
+  expect_match(paste(said, collapse = ""), "heavy would bring in 36 other packages", fixed = TRUE)
+  expect_equal(my_packages()$evidence, "average: matched")
+
+  # A package the person named, or that the package builds on, may be heavy.
+  plan$checks[[1]]$against <- "heavy::m"
+  expect_equal(too_heavy(plan), c(heavy = 36L))
+  expect_length(too_heavy(plan, named = "heavy"), 0)
+  plan$functions[[1]]$uses <- list("heavy::other")
+  expect_length(too_heavy(plan), 0)
+})
+
+test_that("the question before an installation says how many packages come along", {
+  asked <- NULL
+  local_mocked_bindings(
+    comes_with = function(packages) c(big = 20L, small = 0L)[packages],
+    choose = function(question, choices) {
+      asked <<- c(asked, question)
+      "yes"
+    },
+    install_from_cran = function(packages) NULL
+  )
+  get_missing(c("big", "small"), ask = TRUE)
+  get_missing("small", ask = TRUE)
+  expect_match(asked[1], "needs big, small and about 20 others that they need. Install", fixed = TRUE)
+  expect_match(asked[2], "needs small. Install", fixed = TRUE)
+})
+
+test_that("the number of packages that come along is counted", {
+  db <- cbind(
+    Package = c("a", "b", "c"), Depends = c("R (>= 4.0)", NA, NA),
+    Imports = c("b, stats, cli", "c", NA), LinkingTo = NA, Suggests = NA
+  )
+  rownames(db) <- db[, "Package"]
+  expect_equal(comes_with(c("a", "c"), db), c(a = 2L, c = 0L))
+})
+
 test_that("a check that cannot be written does not stop the build", {
   local_home()
   bad <- average_checks()

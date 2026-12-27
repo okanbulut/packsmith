@@ -90,7 +90,34 @@ make_package <- function(description, chat = NULL, ask = interactive()) {
 
 # Install what the plan needs, and see what the reused functions really return.
 # NULL if a package cannot be installed, or does not offer a planned function.
+# How many packages would have to be installed along with each of these.
+comes_with <- function(packages, db = utils::available.packages(repos = cran_mirror)) {
+  tryCatch({
+    needed <- suppressWarnings(tools::package_dependencies(
+      packages, db, which = c("Depends", "Imports", "LinkingTo"), recursive = TRUE
+    ))
+    vapply(needed, function(x) length(x) - sum(is_installed(x)), 0L)
+  }, error = function(e) stats::setNames(rep(0L, length(packages)), packages))
+}
+
+# Packages that only serve to compare with, and would bring in many others.
+too_heavy <- function(plan, named = plan$named) {
+  optional <- setdiff(check_installed(plan), c(split_ids(planned_uses(plan))$package, named))
+  if (length(optional) == 0) return(integer())
+  others <- comes_with(optional)
+  others[others > 10]
+}
+
 get_ready <- function(plan, ask) {
+  if (length(heavy <- too_heavy(plan))) {
+    session$broken <- union(session$broken, names(heavy))
+    for (package in names(heavy)) {
+      cli::cli_inform(c("!" = "{.pkg {package}} would bring in {heavy[[package]]} other
+                               packages, only to compare with, so packsmith plans again
+                               without it."))
+    }
+    return(NULL)
+  }
   get_missing(check_installed(plan), ask)
   if (length(still <- check_installed(plan))) {
     session$broken <- union(session$broken, still)
@@ -191,8 +218,12 @@ agree_on_plan <- function(description, chat, con, ask, old = NULL) {
 get_missing <- function(packages, ask) {
   if (length(packages) == 0) return(invisible())
   if (ask) {
-    question <- paste0("The plan needs ", paste(packages, collapse = ", "),
-                       ". Install from CRAN?")
+    others <- max(comes_with(packages))
+    question <- paste0(
+      "The plan needs ", paste(packages, collapse = ", "),
+      if (others > 0) paste0(" and about ", others, " others that they need"),
+      ". Install from CRAN?"
+    )
     if (choose(question, c("yes", "no")) == "yes") {
       return(install_from_cran(packages))
     }
