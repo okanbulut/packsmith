@@ -57,9 +57,12 @@ start Ollama again. Then name a model that you have downloaded:
 options(packsmith.chat = "ollama/<model>")
 ```
 
-Expect to wait: without a graphics card, one plan can take ten minutes or more.
-Small models may also not manage a good plan. Complete builds have been tried only
-with OpenAI's default model so far.
+Use a large model, and a computer with a good graphics card. In our trials two
+small models (Qwen 2.5 with 3 and 7 billion parameters) could not write a usable
+plan: they invented functions and names, and packsmith refused them. Without a
+graphics card, each reply also took 2 to 10 minutes. We do not know yet which local
+model is good enough. Complete builds have been tried only with OpenAI's default
+model so far.
 
 ### Another service that works like OpenAI's
 
