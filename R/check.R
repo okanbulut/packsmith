@@ -237,9 +237,13 @@ run_check_files <- function(path, name, lib) {
   run_files <- function(files, limit) {
     run_child(function(dir, files, name, done) {
       for (file in files) {
+        # Errors are traced to where a function was written. This name keeps the
+        # small functions in a check from being taken for the package's own.
+        env <- new.env(parent = asNamespace(name))
+        env$.packageName <- "check"
         out <- testthat::test_file(
           file.path(dir, file), package = name, load_package = "installed",
-          reporter = "silent", stop_on_failure = FALSE
+          reporter = "silent", stop_on_failure = FALSE, env = env
         )
         result <- lapply(out, function(test) {
           type <- vapply(test$results, function(r) class(r)[1], "")

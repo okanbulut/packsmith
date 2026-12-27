@@ -539,6 +539,28 @@ test_that("an error inside the package is not shown to the author of the checks"
   expect_match(problems_as_text(results), "inner trouble")
 })
 
+test_that("a small function written in a check belongs to the check, not to the package", {
+  loop <- function(inside) list("test-average-1.R" = c(
+    'test_that("mean", {',
+    sprintf("  got <- vapply(1:2, function(i) %s, 0)", inside),
+    "  expect_equal(got, rep(base::mean(1), 2))", "})"
+  ))
+  toy <- local_toy_package(right, loop("stop('no column item_id')"))
+  expect_match(run_checks(toy$path, full = FALSE)$results$crash, "no column item_id")
+
+  # The package's own trouble stays hidden, however the check calls it.
+  broken <- "average <- function(x) stop('inner trouble')"
+  for (calls in list(loop("average(i)"), list("test-average-1.R" = c(
+    'test_that("mean", {',
+    "  expect_equal(vapply(1:2, average, 0), rep(base::mean(1), 2))", "})"
+  )))) {
+    toy <- local_toy_package(broken, calls)
+    results <- run_checks(toy$path, full = FALSE)$results
+    expect_equal(results$failed, 1)
+    expect_equal(results$crash, "")
+  }
+})
+
 test_that("reworking cannot loosen a check until wrong code passes", {
   off <- "average <- function(x) 4.5"
   original <- c('test_that("mean", {', "  base::mean(1)",
