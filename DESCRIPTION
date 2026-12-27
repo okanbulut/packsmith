@@ -2,13 +2,15 @@ Package: packsmith
 Title: Build R Packages on Demand from a Psychometric Knowledge Base
 Version: 0.1.0
 Authors@R: 
-    person("packsmith", "authors", role = c("aut", "cre"), email = "maintainer@example.org")
+    person("Okan", "Bulut", role = c("aut", "cre"), email = "bulut@ualberta.ca")
 Description: Describe the analysis you need in plain language and get a
     documented, tested R package. Existing functions are found in a searchable
     knowledge base of psychometric packages on CRAN, new functions are written
     by an AI model of your choice, and each result is labelled by the evidence
     behind its numbers.
 License: MIT + file LICENSE
+URL: https://github.com/okanbulut/packsmith
+BugReports: https://github.com/okanbulut/packsmith/issues
 Encoding: UTF-8
 Depends: 
     R (>= 4.3)
@@ -30,5 +32,7 @@ Suggests:
     pkgload,
     withr
 Config/testthat/edition: 3
+Config/Needs/website: pkgdown, rmarkdown
+Roxygen: list(markdown = TRUE)
 Config/roxygen2/version: 8.1.0
 Config/testthat/parallel: true

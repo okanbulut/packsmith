@@ -11,15 +11,15 @@ make_package(description, chat = NULL, ask = interactive())
 something written from scratch rather than built on existing packages.}
 
 \item{chat}{An ellmer chat, or the name of a model provider such as
-`"openai"` or `"ollama/llama3.2"`. By default, `getOption("packsmith.chat")`,
+\code{"openai"} or \code{"ollama/llama3.2"}. By default, \code{getOption("packsmith.chat")},
 or a provider whose key is set.}
 
 \item{ask}{Whether to ask you before building, installing packages or running
-risky code. With `FALSE`, the plan is built as it is, and anything that
+risky code. With \code{FALSE}, the plan is built as it is, and anything that
 would need your approval stops the build.}
 }
 \value{
-The path of the draft, invisibly, or `NULL` if you cancelled.
+The path of the draft, invisibly, or \code{NULL} if you cancelled.
 }
 \description{
 Describe what you need in plain language. packsmith looks for existing
@@ -28,14 +28,15 @@ package check, and tests the numbers.
 }
 \details{
 Every function gets one label for the evidence behind its numbers:
+\itemize{
+\item \code{matched}: agrees with an independent, existing function.
+\item \code{recovered}: finds known values in simulated or hand-worked data.
+\item \code{unverified}: runs, but nothing confirms the numbers.
+\item \code{failed}: a check did not pass. Either the code or the check is wrong, so do
+not rely on the function until you have looked at both.
+}
 
-* `matched`: agrees with an independent, existing function.
-* `recovered`: finds known values in simulated or hand-worked data.
-* `unverified`: runs, but nothing confirms the numbers.
-* `failed`: a check did not pass. Either the code or the check is wrong, so do
-  not rely on the function until you have looked at both.
-
-Every check in the plan must pass for `matched` or `recovered`. The checks are
+Every check in the plan must pass for \code{matched} or \code{recovered}. The checks are
 written by a separate AI conversation that never sees the code. If one
 disagrees with the code, it is reworked once without showing what the code
 returned, and it may not be made less strict. One that crashes before comparing
@@ -55,5 +56,5 @@ make_package("Flag careless survey respondents using long-string,
 }
 }
 \seealso{
-[try_package()] to try, keep or drop the result.
+\code{\link[=try_package]{try_package()}} to try, keep or drop the result.
 }

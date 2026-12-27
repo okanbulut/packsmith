@@ -3,7 +3,7 @@
 Each line gives the decision, the reason, and what it costs if it is wrong.
 
 - Pre-flight: T7->T8 evidence labels stored in .packsmith marker written by T6. marker is JSON (name,title,status,evidence,created) — T6 says only 'marker file', T8 needs status/evidence/created — low cost if wrong
-- Task 1: author left as 'packsmith authors' placeholder — the user's name was never given to me directly — they fill it in
+- Task 1: author left as 'packsmith authors' placeholder — the user's name was never given to me directly — they fill it in (set on 2026-12-27)
 - Task 2: functions gets an extra column 'callable' (names a page documents that appear as calls in its usage) — help topics are not the same as functions (one page can cover several, or a dataset), and kb_has must answer for functions — small schema addition
 - Task 2: broad phrases (factor analysis, SEM, latent class...) count only in a title; 'factor model' dropped, it is mostly finance — keeps false hits low; borderline ones listed in data-raw/review.csv — some relevant packages may be left out until reviewed
 - Task 4: added kb_fill(con, packages, functions, methods) shared by kb_build and tests; popularity (number of CRAN packages depending on it) added to ranking as a small tie-break — spec's graph makes it free — may favour well-known packages slightly
@@ -49,7 +49,6 @@ Each line gives the decision, the reason, and what it costs if it is wrong.
 - a comparison function written with "()" costs one extra AI reply
 - a key saved as GEMINI_API_KEY is not recognised, only GOOGLE_API_KEY
 - kb_alternatives() (finding similar functions through the knowledge graph) is not used by the planner yet
-- help pages show some raw Markdown
 
 ## Fixed after the final review
 

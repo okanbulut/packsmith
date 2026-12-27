@@ -13,7 +13,7 @@ keep_package(name, force = FALSE)
 drop_package(name, ask = TRUE)
 }
 \arguments{
-\item{name}{The package's name, as shown by [my_packages()].}
+\item{name}{The package's name, as shown by \code{\link[=my_packages]{my_packages()}}.}
 
 \item{force}{Keep the package even though a check failed.}
 
@@ -24,10 +24,10 @@ dropped without asking.}
 The package's name, invisibly.
 }
 \description{
-`try_package()` loads a draft so that you can use it, without adding it to
-your R library. `keep_package()` installs it like any other package and adds
+\code{try_package()} loads a draft so that you can use it, without adding it to
+your R library. \code{keep_package()} installs it like any other package and adds
 it to your knowledge base, so that later packages can build on it.
-`drop_package()` deletes it.
+\code{drop_package()} deletes it.
 }
 \examples{
 \dontrun{

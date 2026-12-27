@@ -1,16 +1,16 @@
-# packsmith
+# packsmith <img src="man/figures/logo.png" align="right" height="139" alt="packsmith logo">
 
 Describe the analysis you need in plain language and get a tested R package,
 built on what psychometric packages on CRAN already do. Keep it if it is useful,
 drop it if not.
 
-> `packsmith` is a working name, and this is an early version.
+> This is an early version.
 
 ## Start
 
 ```r
-# In the folder that holds packsmith:
-install.packages("packsmith", repos = NULL, type = "source")
+install.packages("remotes")
+remotes::install_github("okanbulut/packsmith")
 
 library(packsmith)
 kb_build()                                  # once; needs internet, no AI key

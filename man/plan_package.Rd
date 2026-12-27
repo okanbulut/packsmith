@@ -10,17 +10,17 @@ plan_package(description, chat = NULL, con = NULL)
 \item{description}{What you need, in plain language.}
 
 \item{chat}{An ellmer chat, or the name of a model provider such as
-`"openai"` or `"ollama/llama3.2"`. By default, `getOption("packsmith.chat")`,
+\code{"openai"} or \code{"ollama/llama3.2"}. By default, \code{getOption("packsmith.chat")},
 or a provider whose key is set.}
 
-\item{con}{A connection from `kb_open()`. Opened for you by default.}
+\item{con}{A connection from \code{kb_open()}. Opened for you by default.}
 }
 \value{
-A `packsmith_plan`. If the request was too vague to plan, its
-  `question` says what to clarify and it has no functions.
+A \code{packsmith_plan}. If the request was too vague to plan, its
+\code{question} says what to clarify and it has no functions.
 }
 \description{
 Looks for existing functions in the knowledge base and drafts a plan: what to
 reuse, what to write, how missing data is treated, and how the numbers will
-be checked. Nothing is built. [make_package()] calls this for you.
+be checked. Nothing is built. \code{\link[=make_package]{make_package()}} calls this for you.
 }

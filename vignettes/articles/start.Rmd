@@ -1,0 +1,92 @@
+---
+title: "Get started"
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(eval = FALSE)
+```
+
+## Install packsmith and build the knowledge base
+
+```{r}
+install.packages("remotes")
+remotes::install_github("okanbulut/packsmith")
+
+library(packsmith)
+kb_build()
+```
+
+`kb_build()` downloads the CRAN index and the help pages of 587 psychometric
+packages. It takes about two minutes and 120 MB of disk space, and it needs no AI
+key. Run it again whenever you want newer packages.
+
+## Search it
+
+Searching is free and works offline.
+
+```{r}
+kb_search("differential item functioning")$id
+```
+
+```
+"CDM::gdina.dif"  "mirt::DTF"  "sirt::dif.logistic.regression"  "mirt::DRF"  ...
+```
+
+Each result also has a title, the methods it covers, its licence and a link to its
+help page.
+
+## Choose an AI model
+
+Making packages needs an AI model. packsmith uses a provider whose key is already
+set in R, such as `OPENAI_API_KEY`. To choose one yourself:
+
+```{r}
+options(packsmith.chat = "openai")   # or "anthropic", "ollama/llama3.2", ...
+```
+
+Models that run on your own computer through Ollama cost nothing, but only
+OpenAI's default model has been tested so far.
+
+Your request, the plan, the generated code and its test results go to that provider,
+with help pages and the names of relevant packages you have installed. packsmith
+never asks for your data, so leave it out of your request.
+
+## Put your name on what you make
+
+Packages you make have a placeholder author until you set yours. Add this to your
+`.Rprofile` so that it is always there:
+
+```{r}
+options(packsmith.author = person("Your", "Name", email = "you@example.org"))
+```
+
+## Make a package
+
+```{r}
+make_package("Linear equating of two test forms for an equivalent-groups design,
+              with bootstrap standard errors and a conversion table")
+```
+
+It helps to say:
+
+- the method and the design, as you would in a methods section;
+- what the result should contain, such as standard errors or a plot;
+- "from scratch", if you do not want it to build on existing packages.
+
+You see the plan first. **Read the assumptions it states.** The checks can confirm
+that numbers are right for a model, not that the model suits your data.
+
+If the code would delete or write files, run system commands or use the internet,
+you see that code and are asked before it runs.
+
+## Try it, then keep it or drop it
+
+```{r}
+try_package("FormLinkEG")
+keep_package("FormLinkEG")
+drop_package("FormLinkEG")
+my_packages()
+```
+
+A package you keep is installed like any other, and later requests can build on
+it. If a check failed, `keep_package()` stops unless you add `force = TRUE`.

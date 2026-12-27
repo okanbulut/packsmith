@@ -7,9 +7,9 @@
 my_packages()
 }
 \value{
-A data frame with each package's `name`, `title`, `status` (`draft`,
-  `kept`, or `unfinished` if the build was stopped), the `evidence` behind each function's numbers, and when it was
-  `created`. See [make_package()] for what the evidence labels mean.
+A data frame with each package's \code{name}, \code{title}, \code{status} (\code{draft},
+\code{kept}, or \code{unfinished} if the build was stopped), the \code{evidence} behind each function's numbers, and when it was
+\code{created}. See \code{\link[=make_package]{make_package()}} for what the evidence labels mean.
 }
 \description{
 The packages you have made

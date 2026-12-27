@@ -11,16 +11,16 @@ kb_search(query, n = 10, con = NULL)
 
 \item{n}{The largest number of results to return.}
 
-\item{con}{A connection from `kb_open()`. Opened for you by default.}
+\item{con}{A connection from \code{kb_open()}. Opened for you by default.}
 }
 \value{
-A data frame with the best matches first: `id` (package and help
-  topic), `title`, the psychometric `methods` it is linked to, the package's
-  `license`, a `url` for the help page, and a relevance `score`.
+A data frame with the best matches first: \code{id} (package and help
+topic), \code{title}, the psychometric \code{methods} it is linked to, the package's
+\code{license}, a \code{url} for the help page, and a relevance \code{score}.
 }
 \description{
 Finds functions by plain-language description. Works offline and needs no AI
-key once the knowledge base has been built with [kb_build()].
+key once the knowledge base has been built with \code{\link[=kb_build]{kb_build()}}.
 }
 \examples{
 \dontrun{

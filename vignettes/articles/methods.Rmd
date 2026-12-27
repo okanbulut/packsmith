@@ -1,0 +1,37 @@
+---
+title: "Methods covered"
+---
+
+```{r, include = FALSE}
+methods <- read.csv("../../inst/extdata/methods.csv")
+label <- gsub("_", " ", methods$name)
+fix <- c("rasch" = "Rasch", "bayesian" = "Bayesian", "mokken" = "Mokken",
+         "mantel haenszel" = "Mantel-Haenszel", "irt" = "IRT", "dif" = "DIF",
+         "gdina" = "G-DINA", "dina" = "DINA", "sibtest" = "SIBTEST")
+for (word in names(fix)) {
+  label <- gsub(paste0("\\b", word, "\\b"), fix[[word]], label)
+}
+substr(label, 1, 1) <- toupper(substr(label, 1, 1))
+short <- vapply(strsplit(methods$synonyms, "|", fixed = TRUE), function(x) {
+  x <- x[grepl("^[0-9A-Z-]{2,}$", x)]
+  if (length(x)) paste0(" (", paste(x, collapse = ", "), ")") else ""
+}, "")
+short[mapply(function(s, l) nzchar(s) && grepl(gsub("[ ()]", "", s), l, fixed = TRUE),
+             short, label)] <- ""
+methods$label <- paste0(label, short)
+```
+
+The knowledge base sorts the functions of 587 psychometric packages by the
+`r nrow(methods)` methods below, in `r length(unique(methods$area))` areas. You can
+ask for other methods too: packsmith then has less to build on and to compare with.
+
+Is something missing or misplaced?
+[Tell us](https://github.com/okanbulut/packsmith/issues).
+
+```{r, echo = FALSE, results = "asis"}
+for (area in unique(methods$area)) {
+  cat("\n## ", area, "\n\n<div class=\"methods-area\">\n\n", sep = "")
+  cat(paste0("- ", methods$label[methods$area == area]), sep = "\n")
+  cat("\n</div>\n")
+}
+```

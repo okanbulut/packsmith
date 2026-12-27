@@ -1,0 +1,28 @@
+---
+title: "How numbers are checked"
+---
+
+```{r, include = FALSE}
+# These sections are kept in the README, so they are written only once.
+readme <- readLines("../../README.md")
+section <- function(title) {
+  heads <- grep("^## ", readme)
+  start <- which(readme == paste("##", title))
+  stopifnot(length(start) == 1)
+  end <- c(heads[heads > start], length(readme) + 1)[1] - 1
+  text <- paste(readme[start:end], collapse = "\n")
+  text <- gsub("`(matched|recovered|unverified|failed)`",
+               "<span class=\"evidence \\1\">\\1</span>", text)
+  cat(text, "\n\n")
+}
+```
+
+An AI model can write code that runs and is still wrong. packsmith therefore tests
+each function against something that does not depend on its author: another
+package, or data with a known answer.
+
+```{r, echo = FALSE, results = "asis"}
+section("What the labels mean")
+section("Five live tests")
+section("Safety")
+```

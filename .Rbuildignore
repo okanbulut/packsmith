@@ -2,3 +2,9 @@
 ^\.superpowers$
 ^docs$
 ^data-raw$
+^_pkgdown\.yml$
+^pkgdown$
+^site$
+^vignettes$
+^\.gitignore$
+^\.github$

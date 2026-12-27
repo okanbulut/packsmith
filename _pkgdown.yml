@@ -1,0 +1,53 @@
+destination: site
+
+template:
+  bootstrap: 5
+  bslib:
+    primary: "#23508A"
+    border-radius: 3px
+    heading_font: {google: {family: Podkova, wght: [500, 700]}}
+    base_font: {google: {family: Commissioner, wght: [400, 600]}}
+    code_font: {google: {family: Fira Mono, wght: [400]}}
+
+home:
+  title: packsmith
+  description: >
+    Describe a psychometric analysis in plain language and get a tested R package.
+
+navbar:
+  type: dark
+  structure:
+    left: [start, reference, checks, methods]
+    right: [search, github]
+  components:
+    start:
+      text: Get started
+      href: articles/start.html
+    checks:
+      text: How numbers are checked
+      href: articles/checks.html
+    methods:
+      text: Methods covered
+      href: articles/methods.html
+
+reference:
+- title: Make a package
+  contents:
+  - make_package
+  - plan_package
+- title: Try, keep or drop it
+  contents:
+  - try_package
+  - my_packages
+- title: Search the knowledge base
+  contents:
+  - kb_build
+  - kb_search
+
+articles:
+- title: Articles
+  navbar: ~
+  contents:
+  - articles/start
+  - articles/checks
+  - articles/methods

@@ -1,0 +1,49 @@
+// The palette follows the colours steel turns as it is tempered:
+// straw, bronze, purple, blue. The evidence labels use the same scale.
+$straw: #F4C652; $bronze: #D27A2C; $purple: #7A3B74; $blue: #23508A;
+$deep: #143259; $steel: #E6EDF3; $fault: #A3262A;
+
+body { line-height: 1.6; }
+h1, h2, h3, .navbar-brand { font-family: Podkova, Georgia, serif; color: $deep; }
+h1 { font-weight: 700; } h2, h3 { font-weight: 500; }
+main p, main li { max-width: 68ch; }
+.navbar { background-color: $deep !important; border-bottom: 6px solid $straw; }
+.navbar .navbar-brand { color: #fff; font-size: 1.5rem; font-weight: 700; }
+.navbar .nav-text, .navbar small.nav-text { color: $steel !important; }
+.navbar .nav-link { color: $steel; }
+.navbar .nav-link:hover, .navbar .active > .nav-link, .navbar .nav-link.active { color: #fff; background: transparent; text-decoration: underline; text-decoration-color: $straw; text-decoration-thickness: 3px; text-underline-offset: .4em; }
+a:focus-visible, button:focus-visible, .nav-link:focus-visible { outline: 3px solid $bronze; outline-offset: 2px; }
+pre, pre code { background: $steel; } pre { border: 0; }
+
+.evidence { display: inline-block; font-weight: 600; font-size: .92em; line-height: 1.35; padding: .05em .55em .1em; border-radius: 3px; white-space: nowrap;
+  &.matched { background: $blue; color: #fff; }
+  &.recovered { background: $purple; color: #fff; }
+  &.unverified { background: $straw; color: #2b2208; }
+  &.failed { background: $fault; color: #fff; } }
+
+.template-home {
+  .page-header { display: none; }
+  img.logo { display: none; }
+  .opening { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 2.5rem; align-items: center; margin: 1.5rem 0 2.5rem; }
+  .headline { font-family: Podkova, Georgia, serif; font-weight: 700; color: $deep; font-size: clamp(2.1rem, 4.6vw, 3.3rem); line-height: 1.08; margin: 0 0 1rem; }
+  .opening p { font-size: 1.15rem; margin: 0; }
+  .opening img { width: 100%; height: auto; }
+  .made { margin: 1.25rem 0; }
+  .made img { width: 100%; height: auto; border: 1px solid #cdd8e2; }
+  .made figcaption { color: #42566b; font-size: .95rem; margin-top: .5rem; max-width: 68ch; }
+  .results { list-style: none; padding: 0; margin: 1rem 0; }
+  .results li { margin: .5rem 0; }
+}
+@media (max-width: 575px) {
+  .template-home .opening { grid-template-columns: 1fr; gap: 1.25rem; }
+  .template-home .opening img { width: 130px; order: -1; }
+}
+.methods-area ul { columns: 2; column-gap: 2.5rem; padding-left: 1.1rem; }
+.methods-area li { break-inside: avoid; }
+@media (max-width: 767px) { .methods-area ul { columns: 1; } }
+main table { display: block; overflow-x: auto; }
+main table col { width: auto !important; }
+main table td:first-child { min-width: 7rem; }
+h1, h2, h3, .headline { hyphens: manual; }
+.navbar input[type="search"] { background: rgba(255, 255, 255, .14); border-color: transparent; color: #fff; }
+.navbar input[type="search"]::placeholder { color: $steel; }
