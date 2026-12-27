@@ -9,7 +9,7 @@ Description: Describe the analysis you need in plain language and get a
     by an AI model of your choice, and each result is labelled by the evidence
     behind its numbers.
 License: MIT + file LICENSE
-URL: https://okanbulut.github.io/packsmith/,
+URL: https://www.okanbulut.com/packsmith/,
     https://github.com/okanbulut/packsmith
 BugReports: https://github.com/okanbulut/packsmith/issues
 Encoding: UTF-8

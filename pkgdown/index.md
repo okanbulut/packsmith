@@ -3,8 +3,9 @@
 <div class="headline" role="heading" aria-level="1">R packages, made to order</div>
 <p>Describe a psychometric analysis in plain language, and packsmith builds a customized package on demand. It reuses what fits from 587 packages on CRAN, writes the rest, and checks the numbers.</p>
 </div>
-<img src="logo.svg" alt="">
+<div id="smith"><img src="logo.svg" alt="packsmith"></div>
 </div>
+<script src="smith.js" defer></script>
 
 ## You say what you want
 

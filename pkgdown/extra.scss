@@ -24,19 +24,22 @@ pre, pre code { background: $steel; } pre { border: 0; }
 .template-home {
   .page-header { display: none; }
   img.logo { display: none; }
-  .opening { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 2.5rem; align-items: center; margin: 1.5rem 0 2.5rem; }
-  .headline { font-family: Podkova, Georgia, serif; font-weight: 700; color: $deep; font-size: clamp(2.1rem, 4.6vw, 3.3rem); line-height: 1.08; margin: 0 0 1rem; }
+  .opening { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.5rem; align-items: center; margin: 1.5rem 0 2.5rem; }
+  .headline { font-family: Podkova, Georgia, serif; font-weight: 700; color: $deep; font-size: clamp(2.1rem, 4.2vw, 2.8rem); line-height: 1.08; margin: 0 0 1rem; }
   .opening p { font-size: 1.15rem; margin: 0; }
-  .opening img { width: 100%; height: auto; }
+  #smith { text-align: center; width: 100%; max-width: 25rem; }
+  #smith svg { display: block; width: 100%; height: auto; border-radius: 3px; }
+  #smith img { display: block; width: 84.2%; height: auto; margin: 1.4% auto; }  // the size of the logo in the animation
+  #smith.started img, #smith svg[hidden] { display: none; }
+  #smith button { background: none; border: 0; padding: .4rem .8rem; color: $blue; text-decoration: underline; text-underline-offset: .25em; }
   .made { margin: 1.25rem 0; }
   .made img { width: 100%; height: auto; border: 1px solid #cdd8e2; }
   .made figcaption { color: #42566b; font-size: .95rem; margin-top: .5rem; max-width: 68ch; }
   .results { list-style: none; padding: 0; margin: 1rem 0; }
   .results li { margin: .5rem 0; }
 }
-@media (max-width: 575px) {
+@media (max-width: 991px) {
   .template-home .opening { grid-template-columns: 1fr; gap: 1.25rem; }
-  .template-home .opening img { width: 130px; order: -1; }
 }
 .methods-area ul { columns: 2; column-gap: 2.5rem; padding-left: 1.1rem; }
 .methods-area li { break-inside: avoid; }
