@@ -201,7 +201,7 @@ files_problems <- function(files, plan, new = names(files)) {
     if (length(valid) == length(files)) {
       undefined <- undefined_calls(files, new)
       c(
-        sprintf("The plan reuses %s(), but the code does not.", unused(plan, files)),
+        sprintf("The plan reuses %s(), but the code does not. Use it if its help shows how.", unused(plan, files)),
         sprintf(
           "The code for %s() calls %s(), which is not defined. Define it below that function, or call it as package::function().",
           rep(names(undefined), lengths(undefined)), unlist(undefined)

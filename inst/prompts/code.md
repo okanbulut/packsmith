@@ -27,6 +27,9 @@ Rules:
   they already do. You may also call other exported functions of those same
   packages where they are needed, for example to prepare the input. Use no other
   packages apart from R's own.
+- Do the whole job. If the help does not show how to use an existing function, do
+  without it and write that part yourself in base R. Never give a function that stops
+  because a part of it is not written or its documentation is missing.
 - The functions named in `against` are used to check your numbers independently.
   Never call them.
 - Check the input briefly at the start, for the mistakes a researcher is likely
