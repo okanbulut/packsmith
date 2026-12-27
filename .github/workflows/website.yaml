@@ -56,3 +56,8 @@ jobs:
         with:
           branch: gh-pages
           folder: site
+          # Sign as GitHub's robot: by default the action uses the email address of
+          # whoever pushed. Only the latest version of the site is kept.
+          git-config-name: github-actions[bot]
+          git-config-email: 41898282+github-actions[bot]@users.noreply.github.com
+          single-commit: true
