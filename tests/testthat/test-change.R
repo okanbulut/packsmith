@@ -14,7 +14,7 @@ change <- function(replies, what = "Add the standard deviation", ask = FALSE) {
   list(path = path, prompts = chat$log$prompts)
 }
 
-files_in <- function(path) list.files(file.path(path, c("R", "tests/testthat")))
+files_in <- function(path) list.files(file.path(path, c("R", "tests/testthat")), "\\.R$")
 version <- function(path) read.dcf(file.path(path, "DESCRIPTION"), "Version")[[1]]
 
 test_that("a new function is added, and nothing else is rewritten", {
