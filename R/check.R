@@ -136,7 +136,7 @@ watch_check <- function(file, path, name, fun, lib) {
   in_check <- existing(readLines(file, encoding = "UTF-8"))
   in_code <- existing(unlist(read_code(path)))
   own <- data.frame(package = name, name = fun, internal = FALSE)
-  noted <- tryCatch(run_child(function(file, name, watched) {
+  noted <- tryCatch(run_child(function(file, name, watched, overview) {
     noted <- character()
     form <- function(x, indent = "") {
       size <- if (length(dim(x))) paste(dim(x), collapse = " x ") else length(x)
@@ -160,10 +160,7 @@ watch_check <- function(file, path, name, fun, lib) {
         } else if (package == name) {
           paste0(called, "() returned this, without its values:\n", form(value))
         } else {
-          text <- utils::capture.output(utils::str(
-            value, max.level = 2, vec.len = 2, list.len = 30, give.attr = FALSE
-          ))
-          paste0(id, "() returned:\n", substr(paste(text, collapse = "\n"), 1, 2500))
+          paste0(id, "() returned:\n", overview(value, 2500))
         }
       }
       space <- asNamespace(package)
@@ -179,7 +176,8 @@ watch_check <- function(file, path, name, fun, lib) {
       stop_on_failure = FALSE
     )
     noted
-  }, list(file = file, name = name, watched = unique(rbind(own, in_check, in_code))),
+  }, list(file = file, name = name, watched = unique(rbind(own, in_check, in_code)),
+          overview = overview),
   libpath = c(lib, .libPaths()), timeout = time_limit() / 2), error = function(e) character())
   pick <- function(used) {
     paste(noted[names(noted) %in% paste0(used$package, "::", used$name)], collapse = "\n\n")
