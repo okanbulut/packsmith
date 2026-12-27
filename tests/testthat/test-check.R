@@ -82,7 +82,7 @@ test_that("generated code cannot see the user's keys", {
 
 test_that("saved settings reach generated code without keys and passwords", {
   expect_equal(
-    without_secrets(c("R_LIBS=~/R", "SERVICE_API_KEY=x", " db_password = x", "# note",
+    safe_settings(c("R_LIBS=~/R", "SERVICE_API_KEY=x", " db_password = x", "# note",
                       "export MY_TOKEN=x", "AZURE_KEY=x", "PWD=here")),
     c("R_LIBS=~/R", "# note", "PWD=here")
   )
@@ -94,6 +94,18 @@ test_that("saved settings reach generated code without keys and passwords", {
   expect_equal(readLines(env[["R_ENVIRON_USER"]]), "PACKSMITH_DEMO=seen")
   expect_equal(run_child(function() Sys.getenv("PACKSMITH_DEMO")), "seen")
   expect_true("R_ENVIRON" %in% names(env))
+})
+
+test_that("settings that name another startup file do not reach a child session", {
+  profile <- withr::local_tempfile(lines = "Sys.setenv(PACKSMITH_DEMO = 'loaded')")
+  own <- withr::local_tempfile(lines = c(
+    "PACKSMITH_OTHER=seen", paste0("R_PROFILE_USER=", plain_path(profile))
+  ))
+  withr::local_envvar(R_ENVIRON_USER = own)
+  expect_equal(run_child(function() Sys.getenv("PACKSMITH_DEMO")), "")
+  expect_equal(run_child(function() Sys.getenv("PACKSMITH_OTHER")), "seen")
+  error <- tryCatch(run_child(function() stop("a plain error")), error = identity)
+  expect_match(child_message(error, "It"), "a plain error")
 })
 
 test_that("risky code in an example does not run unless it is approved", {

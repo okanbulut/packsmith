@@ -4,16 +4,20 @@ time_limit <- function() getOption("packsmith.timeout", 120)
 
 secret_names <- "(KEY|TOKEN|SECRET|PASSWORD|PASSWD|_PWD|CREDENTIALS?|_PAT)"
 
-without_secrets <- function(lines) {
-  lines[!grepl(paste0("^\\s*(export\\s+)?[A-Za-z0-9_.]*", secret_names, "\\s*="),
-               lines, ignore.case = TRUE)]
+# Settings that name another startup file are left out as well. That file would
+# replace the one callr needs to report errors, and could set keys itself.
+startup_files <- "R_(PROFILE|ENVIRON)(_USER)?"
+
+safe_settings <- function(lines) {
+  unsafe <- paste0("([A-Za-z0-9_.]*", secret_names, "|", startup_files, ")")
+  lines[!grepl(paste0("^\\s*(export\\s+)?", unsafe, "\\s*="), lines, ignore.case = TRUE)]
 }
 
-# A copy of one of the person's settings files, without keys and passwords.
+# A copy of one of the person's settings files, without what is unsafe.
 filtered_copy <- function(candidates) {
   found <- candidates[!is.na(candidates) & file.exists(candidates)]
   copy <- tempfile("settings")
-  writeLines(if (length(found)) without_secrets(readLines(found[1], warn = FALSE)) else
+  writeLines(if (length(found)) safe_settings(readLines(found[1], warn = FALSE)) else
     character(), copy)
   copy
 }
