@@ -137,7 +137,7 @@ test_that("the AI is told which packages are already installed", {
   packages <- rbind(package_row("xml2"), package_row("notInstalledAnywhere"))
   packages$depends <- list(character(), character())
   kb_fill(con, packages, rbind(
-    function_row("xml2::kappa", "Kappa for raters", "", "|kappa|"),
+    function_row("xml2::read_xml", "Kappa for raters", "", "|read_xml|"),
     function_row("notInstalledAnywhere::kappa", "Kappa for raters", "", "|kappa|")
   ))
   text <- strsplit(describe_candidates("kappa raters", con), "\n- ")[[1]]

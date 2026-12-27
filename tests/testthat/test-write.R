@@ -120,10 +120,12 @@ test_that("packages needed only for a comparison count too", {
   expect_equal(check_installed(plan), "alsoNotInstalled")
 })
 
-test_that("an installed package without the planned function needs updating", {
+test_that("planned functions that an installed package does not offer are found", {
   plan <- toy_plan()
-  plan$functions[[1]]$uses <- list("xml2::no_such_function")
-  expect_error(check_installed(plan), "Update")
+  plan$functions[[1]]$uses <- list("xml2::no_such_function", "xml2::read_xml", "stats::sd")
+  expect_equal(not_offered(plan), "xml2::no_such_function")
+  plan$functions[[1]]$uses <- list("notInstalledAnywhere::f")
+  expect_equal(not_offered(plan), character())
 })
 
 test_that("the author can be set and is otherwise a placeholder", {

@@ -235,7 +235,6 @@ change_package <- function(name, change, chat = NULL, ask = interactive()) {
     return(invisible(NULL))
   }
   plan$version <- next_version(name)
-  plan <- get_ready(plan, ask)
 
   # Work on a copy, so that the package is untouched until the change is done.
   work <- packsmith_dir("changing", name)

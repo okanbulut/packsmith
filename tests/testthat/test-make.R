@@ -100,6 +100,35 @@ test_that("missing packages are installed only after a yes", {
   expect_equal(my_packages()$status, "draft")
 })
 
+test_that("a function that a new package does not offer leads to another plan", {
+  local_home()
+  # Like irtQ::ctt_item(): it has a help page, but only its own package can call it.
+  con <- kb_open()
+  packages <- package_row("xml2")
+  packages$depends <- list(character())
+  kb_fill(con, packages, function_row("xml2::hidden", "Mean of scores", "", "|hidden|"))
+  DBI::dbDisconnect(con)
+  installed <- FALSE
+  local_mocked_bindings(
+    is_installed = function(packages) installed | packages != "xml2",
+    install_from_cran = function(packages) installed <<- TRUE
+  )
+  hidden <- average_plan(checks = list(one_check("average", "xml2::hidden")))
+  chat <- fake_chat(c(
+    list(look_reply("mean"), hidden, look_reply("mean"), hidden, average_plan()),
+    list(average_code(), average_checks())
+  ))
+  asked <- local_answers("yes", "yes", "yes")
+  said <- testthat::capture_messages(utils::capture.output(
+    make_package("Average scores", chat = chat, ask = TRUE)
+  ))
+  expect_match(paste(said, collapse = ""), "`xml2::hidden()` cannot be used", fixed = TRUE)
+  expect_match(chat$log$prompts[5], "xml2::hidden", fixed = TRUE)
+  expect_no_match(chat$log$prompts[4], "xml2::hidden", fixed = TRUE)
+  expect_equal(my_packages()$evidence, "average: matched")
+  expect_length(asked$questions, 3)
+})
+
 test_that("risky code is shown, and runs only if accepted", {
   local_home()
   touched <- plain_path(withr::local_tempfile())

@@ -77,7 +77,6 @@ make_package <- function(description, chat = NULL, ask = interactive()) {
     cli::cli_inform("Cancelled. Nothing was built.")
     return(invisible(NULL))
   }
-  plan <- get_ready(plan, ask)
 
   coder <- fresh_chat(chat)
   cli::cli_inform(c(">" = "Writing the code"))
@@ -90,10 +89,16 @@ make_package <- function(description, chat = NULL, ask = interactive()) {
 }
 
 # Install what the plan needs, and see what the reused functions really return.
+# NULL if a package turns out not to offer a planned function.
 get_ready <- function(plan, ask) {
   get_missing(check_installed(plan), ask)
   if (length(still <- check_installed(plan))) {
     cli::cli_abort("{.pkg {still}} could not be installed, so nothing was built.")
+  }
+  if (length(gone <- not_offered(plan))) {
+    cli::cli_inform(c("!" = "{.code {paste0(gone, '()')}} cannot be used after all, so
+                             packsmith plans again without {?it/them}."))
+    return(NULL)
   }
   add_returns(plan)
 }
@@ -123,7 +128,8 @@ finish_build <- function(plan, chat, coder, path, approve, corrected = no_revisi
   list(results = results, evidence = evidence, remarks = remarks)
 }
 
-# Plan, and with a person present, talk it over until they say yes or cancel.
+# Plan, and with a person present, talk it over until they say yes or cancel. Then
+# install what is needed. If that shows that the plan cannot work, plan again.
 # With `old`, the plan is for a change to that one.
 agree_on_plan <- function(description, chat, con, ask, old = NULL) {
   repeat {
@@ -147,7 +153,11 @@ agree_on_plan <- function(description, chat, con, ask, old = NULL) {
     if (is.null(old)) print(plan) else print_change(plan, old)
     cat("\n")
     if (!ask) {
-      if (is.null(plan$existing)) return(plan)
+      if (is.null(plan$existing)) {
+        ready <- get_ready(plan, ask)
+        if (is.null(ready)) next
+        return(ready)
+      }
       abort_with(
         "An existing function may already do this, so nothing was built.",
         paste0(plan$existing, "()"),
@@ -158,7 +168,11 @@ agree_on_plan <- function(description, chat, con, ask, old = NULL) {
     answer <- choose(
       if (is.null(old)) "Build this?" else "Make this change?", c("yes", "change", "cancel")
     )
-    if (answer == "yes") return(plan)
+    if (answer == "yes") {
+      ready <- get_ready(plan, ask)
+      if (is.null(ready)) next
+      return(ready)
+    }
     if (answer == "cancel") return(NULL)
     description <- paste0(
       description, "\n\nChange to the plan: ", read_answer("What should change?")

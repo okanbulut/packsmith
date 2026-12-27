@@ -64,14 +64,14 @@ describe_functions <- function(ids, con) {
     FROM functions f JOIN packages p ON p.name = f.package WHERE f.id = ?",
     list(ids)
   )
-  rows <- rows[nzchar(rows$callable), ]
+  rows <- rows[nzchar(rows$callable) & function_exists(rows$id, con), ]
   if (nrow(rows) == 0) return(NULL)
   short <- function(x, n) ifelse(is.na(x), "", substr(gsub("[[:space:]]+", " ", x), 1, n))
   calls <- vapply(seq_len(nrow(rows)), function(i) {
     names <- strsplit(gsub("^\\||\\|$", "", rows$callable[i]), "|", fixed = TRUE)[[1]]
     paste0(rows$package[i], "::", utils::head(names, 6), collapse = ", ")
   }, "")
-  installed <- nzchar(vapply(rows$package, function(p) system.file(package = p), ""))
+  installed <- is_installed(rows$package)
   paste0(
     "- ", calls, " [", rows$license, ifelse(installed, ", installed", ""), "]",
     ifelse(is.na(rows$methods), "", paste0(" methods: ", rows$methods)), "\n  ",
@@ -80,16 +80,28 @@ describe_functions <- function(ids, con) {
   )
 }
 
-# TRUE if "package::function" is known to the knowledge base, or is exported by
-# an installed package.
+# TRUE if "package::function" can be called: an installed package exports it, or
+# the knowledge base knows it. An installed package has the last word, because the
+# knowledge base is made from help pages, which some functions have that only their
+# own package can call.
 function_exists <- function(ids, con) {
   known <- kb_has(ids, con)
-  known[!known] <- vapply(ids[!known], function(id) {
-    part <- split_ids(id)
-    !is.na(part$name) && nzchar(system.file(package = part$package)) &&
-      part$name %in% exports(part$package)
-  }, logical(1))
+  part <- split_ids(ids)
+  here <- !is.na(part$name) & is_installed(part$package)
+  known[here] <- is_offered(ids[here])
   known
+}
+
+is_installed <- function(packages) {
+  nzchar(vapply(packages, function(p) system.file(package = p), ""))
+}
+
+is_offered <- function(ids) {
+  part <- split_ids(ids)
+  packages <- unique(part$package)
+  offered <- lapply(packages, exports)
+  names(offered) <- packages
+  vapply(seq_along(ids), function(i) part$name[i] %in% offered[[part$package[i]]], NA)
 }
 
 valid_package_name <- function(name) {
@@ -129,7 +141,7 @@ plan_problems <- function(plan, con, named = character()) {
   against <- unlist(lapply(plan$checks, function(check) check$against))
   ids <- unique(c(uses, against, plan$existing))
   for (id in ids[!function_exists(ids, con)]) {
-    add("%s does not exist, or its package is not available. Use only functions from the list you were given, or from R's own packages.", id)
+    add("%s does not exist, cannot be called from outside its package, or belongs to a package that is not available. Use only functions from the list you were given, or from R's own packages.", id)
   }
   for (f in plan$functions) {
     if (!nzchar(trimws(f$missing %||% ""))) {

@@ -42,22 +42,18 @@ exports <- function(package) {
   }, error = function(e) loaded())
 }
 
-# Packages the plan needs that are not installed. Stops if an installed package
-# is too old (or too new) to have a function the plan relies on.
+# Packages the plan needs that are not installed.
 check_installed <- function(plan) {
-  ids <- setdiff(c(planned_uses(plan), planned_comparisons(plan)), "")
-  part <- split_ids(ids)
-  installed <- nzchar(vapply(part$package, function(p) system.file(package = p), ""))
-  for (i in which(installed)) {
-    if (!part$name[i] %in% exports(part$package[i])) {
-      cli::cli_abort(c(
-        "The installed version of {.pkg {part$package[i]}} has no function
-         {.fn {part$name[i]}}, which the plan relies on.",
-        i = "Update it with {.code install.packages(\"{part$package[i]}\")} and try again."
-      ))
-    }
-  }
-  unique(part$package[!installed])
+  packages <- split_ids(c(planned_uses(plan), planned_comparisons(plan)))$package
+  packages <- setdiff(packages, "")
+  packages[!is_installed(packages)]
+}
+
+# Planned functions that their installed package does not offer.
+not_offered <- function(plan) {
+  ids <- unique(c(planned_uses(plan), planned_comparisons(plan)))
+  ids <- ids[is_installed(split_ids(ids)$package)]
+  ids[!is_offered(ids)]
 }
 
 plan_as_text <- function(plan) {

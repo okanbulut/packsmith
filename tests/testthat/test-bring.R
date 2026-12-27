@@ -174,13 +174,13 @@ test_that("a request without any package name can be planned", {
 local_cran_kb <- function(env = parent.frame()) {
   con <- local_crowded_kb(env)
   packages <- rbind(
-    package_row("survey", title = "Analysis of Complex Survey Samples",
+    package_row("svymade", title = "Analysis of Complex Survey Samples",
                 description = "Means and totals with sampling weights.", psychometric = 0L),
     package_row("newsurvey", title = "Complex Survey Samples", psychometric = 0L),
     package_row("surveyIRT", title = "Item Response Theory for Complex Survey Samples"),
     package_row("friend", psychometric = 0L), package_row("fan", psychometric = 0L)
   )
-  packages$depends <- list(character(), character(), character(), "survey", "survey")
+  packages$depends <- list(character(), character(), character(), "svymade", "svymade")
   kb_fill(con, packages, function_row("surveyIRT::fit", "Fit", "", "|fit|"))
   con
 }
@@ -188,7 +188,7 @@ local_cran_kb <- function(env = parent.frame()) {
 test_that("packages are found by their title, and the established ones come first", {
   con <- local_cran_kb()
   found <- kb_packages(c("complex survey samples", "sampling weights"), con)
-  expect_equal(found$name, c("survey", "newsurvey"))
+  expect_equal(found$name, c("svymade", "newsurvey"))
   expect_equal(found$users, c(2, 0))
   expect_equal(nrow(kb_packages("nothing like this", con)), 0)
   expect_equal(nrow(kb_packages("12 + 5", con)), 0)
@@ -197,15 +197,15 @@ test_that("packages are found by their title, and the established ones come firs
 test_that("the AI chooses among matching packages, and its choice is read from CRAN", {
   cran <- local_fake_cran()
   got <- suppressMessages(plan_with(
-    look_reply("complex survey samples", suggested = list("zoo")), pick_reply("survey"),
-    using("survey::fit_rasch"), request = "Weighted item means", con = local_cran_kb()
+    look_reply("complex survey samples", suggested = list("zoo")), pick_reply("svymade"),
+    using("svymade::fit_rasch"), request = "Weighted item means", con = local_cran_kb()
   ))
-  expect_match(got$log$prompts[2], "survey (used by 2 packages): Analysis of Complex Survey Samples",
+  expect_match(got$log$prompts[2], "svymade (used by 2 packages): Analysis of Complex Survey Samples",
                fixed = TRUE)
   expect_match(got$log$prompts[2], "newsurvey", fixed = TRUE)
-  expect_match(got$log$prompts[3], "survey::fit_rasch", fixed = TRUE)
+  expect_match(got$log$prompts[3], "svymade::fit_rasch", fixed = TRUE)
   # The choice replaces what was suggested before the AI saw the matches.
-  expect_equal(cran$names, "survey")
+  expect_equal(cran$names, "svymade")
 })
 
 test_that("choosing none is fine", {

@@ -9,7 +9,7 @@ real_packages <- function(names, con) {
   if (length(names) == 0) return(character())
   known <- DBI::dbGetQuery(con, "SELECT name FROM packages")$name
   found <- known[match(tolower(names), tolower(known))]
-  installed <- nzchar(vapply(names, function(p) system.file(package = p), ""))
+  installed <- is_installed(names)
   found[is.na(found) & installed] <- names[is.na(found) & installed]
   unique(found[!is.na(found)])
 }
@@ -28,8 +28,7 @@ kb_learn <- function(packages, con) {
     pages <- pages[lengths(pages) > 0]
     kb_add_functions(con, do.call(rbind, Map(read_help_page, pages, names(pages))))
   }
-  installed <- nzchar(vapply(packages, function(p) system.file(package = p), ""))
-  packages[packages %in% has_functions() | installed]
+  packages[packages %in% has_functions() | is_installed(packages)]
 }
 
 # Words of a request that are also names of packages, for the AI to judge: in
