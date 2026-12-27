@@ -18,7 +18,7 @@ home:
 navbar:
   type: dark
   structure:
-    left: [start, reference, checks, methods]
+    left: [start, reference, checks, tests, methods]
     right: [search, github]
   components:
     start:
@@ -27,6 +27,9 @@ navbar:
     checks:
       text: How numbers are checked
       href: articles/checks.html
+    tests:
+      text: Tests
+      href: articles/tests.html
     methods:
       text: Methods covered
       href: articles/methods.html
@@ -54,4 +57,5 @@ articles:
   contents:
   - articles/start
   - articles/checks
+  - articles/tests
   - articles/methods

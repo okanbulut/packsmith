@@ -77,50 +77,8 @@ rework. Live tests showed that the checks themselves are sometimes wrong.)
 The labels describe tests on small examples. They do not replace your judgement
 about whether the method suits your data.
 
-## Thirty typical requests
-
-How often does it work? Thirty requests that a psychometrician might make, each
-built once with OpenAI's default model in ellmer and nobody stepping in. Afterwards
-the main numbers of every package were recalculated separately, on other data, in
-base R or with packages such as mirt and lavaan.
-
-| Label | Packages | Numbers were right |
-|---|---|---|
-| `matched` or `recovered` | 19 | 18 |
-| `failed` | 10 | 7 |
-| No package: packsmith stopped | 1 | |
-
-A package took 2.2 minutes (1 to 8.4) and $0.06 (at most $0.12). Installing
-packages that were missing came on top: usually seconds, but up to 19 minutes on
-Linux, where they are compiled.
-
-What this shows:
-
-- **A confirming label was right 18 times out of 19.** The exception, for
-  differential item functioning, returned only missing values, and its check looked
-  at nothing but the sample size. packsmith now tests its own checks: one that would
-  not notice wrong numbers no longer counts.
-- **`failed` was a false alarm 7 times out of 10.** The check was wrong, not the
-  package. Of the other three, one stopped with an error, one defined its statistic
-  differently, and one was right except for an unusual setting.
-- **Requests 19 to 30 are the fairest test.** The first 18 had been used before to
-  find faults in packsmith. Of the 12 new ones, 6 got a confirming label (5 rightly),
-  5 were false alarms and 1 stopped. The numbers were right in 10 of the 12.
-
-Most of these problems came from packsmith itself, and were fixed afterwards. The 12
-requests with a problem were then repeated: the numbers were right in all 12, with a
-confirming label for 10, `unverified` for one and `failed` for one. That
-shows that the fixes work. It is not a new success rate, because these requests are
-the ones the fixes were made for, and some needed more than one round of fixes.
-
-Keep in mind that thirty requests are few, that they were chosen for this test, and
-that the recalculations were written by an AI model too (Claude), not by
-a psychometrician. **`matched` does not judge the method either.** An early version
-of a Rasch package matched another package that made the same questionable
-assumption. The plan states each method's assumptions: read them before you say yes.
-
-Every result, package and recalculation is in
-[`data-raw/thirty`](https://github.com/okanbulut/packsmith/tree/main/data-raw/thirty).
+How often the labels are right:
+[Tests](https://www.okanbulut.com/packsmith/articles/tests.html).
 
 ## Safety
 

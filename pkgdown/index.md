@@ -53,8 +53,8 @@ numbers were confirmed:
 <li><code>plot_flags()</code> <span class="evidence recovered">recovered</span> finds the known answers</li>
 </ul>
 
-[How numbers are checked](articles/checks.html) explains the labels, and shows
-where they have been wrong.
+[How numbers are checked](articles/checks.html) explains the labels.
+[Tests](articles/tests.html) shows how often they were right.
 
 ## You keep it or drop it
 
@@ -73,4 +73,4 @@ remotes::install_github("okanbulut/packsmith")
 
 [Get started](articles/start.html) takes you from there to your first package.
 Building the knowledge base is free. Making a package needs an AI model and cost
-4 to 9 cents in our tests.
+3 to 12 cents in our tests.
