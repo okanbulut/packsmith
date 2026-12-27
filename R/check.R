@@ -307,6 +307,10 @@ hiding <- c(
   "with_mock", "local_mock", "assignInNamespace", "assignInMyNamespace", "unlockBinding"
 )
 
+# Ways to look at what was drawn. Such checks break easily, and say little more than
+# the values that a plotting function returns.
+drawing <- c("trace", "untrace", "recordPlot", "replayPlot")
+
 check_problems <- function(file, code, fun, against, needs_na, plan) {
   parsed <- tryCatch(parse(text = code), error = identity)
   if (inherits(parsed, "error")) {
@@ -327,6 +331,9 @@ check_problems <- function(file, code, fun, against, needs_na, plan) {
   }
   for (name in intersect(hiding, words)) {
     add("%s uses %s(), which can hide a failure.", file, name)
+  }
+  for (name in intersect(drawing, words)) {
+    add("%s looks into the drawing with %s(). Test the values that the function returns instead.", file, name)
   }
   empty <- Filter(function(call) {
     length(all.names(call)) == length(all.names(call[[1]])) ||

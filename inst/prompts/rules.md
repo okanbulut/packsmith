@@ -15,6 +15,9 @@
 - Functions take ordinary data that a researcher has at hand, such as a data
   frame, matrix or vector of responses or scores, and return a data frame, vector
   or list. Do not ask for, or return, another package's own kind of object.
+- A function that draws a plot also returns the values it shows, such as points, lines
+  and limits. Name them in `returns`, because only returned values can be checked. Do
+  not plan checks of the drawing itself.
 - Do not give functions an argument for the random seed. Users call `set.seed()`.
 - `missing`: say exactly what the function does with missing responses (NA).
   Real response data nearly always has some.

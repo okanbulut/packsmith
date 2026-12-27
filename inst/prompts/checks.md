@@ -38,6 +38,9 @@ Rules:
   seconds.
 - Put every expectation inside `test_that()`. Do not use `try()`, `tryCatch()` or
   mocking, and do not define a function that the package provides.
-- Never skip a test. Do not read, write or delete files or use the internet. To
-  test a plot, open `grDevices::pdf(NULL)` first.
+- Never skip a test. Do not read, write or delete files or use the internet.
+- To test a plot, open `grDevices::pdf(NULL)` first, and test the values that the
+  function returns. Never look into the drawing itself, for example with `trace()` or
+  a recorded plot. If a check asks for something that can only be seen in the drawing,
+  leave that part out.
 - Test that numbers are right, not merely that something was returned.

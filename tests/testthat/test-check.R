@@ -207,6 +207,10 @@ test_that("a check that could hide a failure is sent back", {
     "local_mocked_bindings"
   )
   expect_match(problems("test_that('x', { unlink('a'); expect_equal(average(1), base::mean(1)) })"), "unlink")
+  expect_match(
+    problems("test_that('x', { trace('plot.xy', quote(1)); expect_equal(average(1), base::mean(1)) })"),
+    "values that the function returns"
+  )
   titled <- "test_that('NA is dropped', { expect_equal(average(1), base::mean(1)) })"
   expect_match(problems(titled, needs_na = TRUE), "does not use any NA")
   real <- "test_that('x', { expect_equal(average(c(1, NA)), base::mean(1)) })"
