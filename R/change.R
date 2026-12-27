@@ -249,6 +249,7 @@ change_package <- function(name, change, chat = NULL, ask = interactive()) {
   coder <- fresh_chat(chat)
   if (length(plan$touched)) cli::cli_inform(c(">" = "Writing the code"))
   write_change(work, plan, coder)
+  plan <- without_unused(plan, read_code(work))
   renamed <- renumber_checks(work, plan)
   corrected <- as.data.frame(marker$corrected_checks)
   corrected <- corrected[corrected$file %in% renamed$old, , drop = FALSE]

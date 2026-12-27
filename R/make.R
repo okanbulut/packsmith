@@ -81,6 +81,7 @@ make_package <- function(description, chat = NULL, ask = interactive()) {
   coder <- fresh_chat(chat)
   cli::cli_inform(c(">" = "Writing the code"))
   path <- write_package(plan, coder, draft_dir())
+  plan <- without_unused(plan, read_code(path))
   cli::cli_inform(c(">" = "Writing checks for the numbers, without looking at the code"))
   plan <- write_checks(plan, chat, path)
   done <- finish_build(plan, chat, coder, path, approver(ask))

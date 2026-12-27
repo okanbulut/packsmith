@@ -305,3 +305,31 @@ test_that("a yes covers only the code that was shown", {
   expect_false(second)
   expect_length(asked$questions, 2)
 })
+
+test_that("code that does without a planned function is accepted in the end", {
+  local_home()
+  unused <- average_plan(functions = list(one_function("average", uses = list("jsonlite::toJSON"))))
+  con <- kb_open()
+  packages <- package_row("jsonlite")
+  packages$depends <- list(character())
+  kb_fill(con, packages, function_row("jsonlite::toJSON", "Scores as text", "", "|toJSON|"))
+  DBI::dbDisconnect(con)
+  replies <- function(look) {
+    fake_chat(c(list(look, unused), rep(list(average_code()), 3), list(average_checks())))
+  }
+  said <- testthat::capture_messages(utils::capture.output(
+    make_package("Average scores", chat = replies(look_reply("scores")), ask = FALSE)
+  ))
+  expect_match(paste(said, collapse = ""), "does without `jsonlite::toJSON()`", fixed = TRUE)
+  expect_equal(my_packages()$evidence, "average: matched")
+  path <- file.path(draft_dir(), "toypkg")
+  expect_length(planned_uses(saved_plan(path)), 0)
+  drop_package("toypkg")
+
+  # Not if the person asked for that package.
+  named <- look_reply("scores", named = list("jsonlite"))
+  expect_error(
+    quietly(make_package("Average scores", chat = replies(named), ask = FALSE)),
+    "but the code does not"
+  )
+})

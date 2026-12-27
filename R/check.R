@@ -813,7 +813,7 @@ repair_package <- function(path, plan, results, chat, max = 3,
   while (results$repairs < max && nzchar(problems_as_text(results))) {
     current <- read_code(path)
     ask <- prompt("repair.md", problems = problems_as_text(results))
-    files <- tryCatch(ask_for_code(chat, ask, plan, current, tries = 2), error = identity)
+    files <- tryCatch(ask_for_code(chat, ask, plan, current, tries = 2, all_uses = TRUE), error = identity)
     repairs <- results$repairs + 1
     if (inherits(files, "error")) {
       cli::cli_inform(c("!" = "The AI could not repair this."))

@@ -175,21 +175,33 @@ undefined_calls <- function(files, new) {
   })
 }
 
-files_problems <- function(files, plan, new = names(files)) {
-  planned <- vapply(plan$functions, function(f) f$name, "")
-  reused <- Filter(function(id) {
-    !split_ids(id)$package %in% base_packages()
-  }, planned_uses(plan))
-  valid <- Filter(function(code) !inherits(try(parse(text = code), TRUE), "try-error"), files)
-  called <- unlist(lapply(valid, function(code) {
+# Existing functions that the plan reuses, but the code never calls.
+unused <- function(plan, files) {
+  called <- unlist(lapply(files, function(code) {
     used <- used_functions(code)
     paste0(used$package, "::", used$name)
   }))
+  ids <- setdiff(planned_uses(plan), called)
+  ids[!split_ids(ids)$package %in% base_packages()]
+}
+
+without_unused <- function(plan, files) {
+  gone <- unused(plan, files)
+  plan$functions <- lapply(plan$functions, function(f) {
+    f$uses <- as.list(setdiff(unlist(f$uses), gone))
+    f
+  })
+  plan
+}
+
+files_problems <- function(files, plan, new = names(files)) {
+  planned <- vapply(plan$functions, function(f) f$name, "")
+  valid <- Filter(function(code) !inherits(try(parse(text = code), TRUE), "try-error"), files)
   c(
     if (length(valid) == length(files)) {
       undefined <- undefined_calls(files, new)
       c(
-        sprintf("The plan reuses %s(), but the code does not.", setdiff(reused, called)),
+        sprintf("The plan reuses %s(), but the code does not.", unused(plan, files)),
         sprintf(
           "The code for %s() calls %s(), which is not defined. Define it below that function, or call it as package::function().",
           rep(names(undefined), lengths(undefined)), unlist(undefined)
@@ -203,8 +215,12 @@ files_problems <- function(files, plan, new = names(files)) {
 
 # Ask for code and check it against the plan. `current`
 # holds the code so far, for functions the AI leaves unchanged.
-ask_for_code <- function(chat, ask, plan, current = list(), tries = 3) {
+# In the end, code that does its job without a function that the plan wanted to
+# reuse is accepted, unless the person asked for that package. The numbers are
+# checked all the same.
+ask_for_code <- function(chat, ask, plan, current = list(), tries = 3, all_uses = FALSE) {
   planned <- vapply(plan$functions, function(f) f$name, "")
+  complete <- NULL
   ask_until_usable(
     chat, ask, code_type(),
     read = function(reply) {
@@ -215,9 +231,20 @@ ask_for_code <- function(chat, ask, plan, current = list(), tries = 3) {
     # Code that stays as it was is not the AI's to correct.
     problems_in = function(files) {
       same <- vapply(names(files), function(name) identical(files[[name]], current[[name]]), NA)
-      files_problems(files, plan, names(files)[!same])
+      problems <- files_problems(files, plan, names(files)[!same])
+      if (length(problems) && !all_uses && all(grepl("^The plan reuses", problems)) &&
+          !any(split_ids(unused(plan, files))$package %in% plan$named)) {
+        complete <<- files
+      }
+      problems
     },
-    failure = "The AI could not write usable code.", tries = tries
+    failure = "The AI could not write usable code.", tries = tries,
+    partly = function() {
+      if (is.null(complete)) return(NULL)
+      gone <- paste0(unused(plan, complete), "()")
+      cli::cli_inform(c("i" = "The code does without {.code {gone}}, which the plan wanted to reuse."))
+      complete
+    }
   )
 }
 
@@ -291,6 +318,7 @@ write_package <- function(plan, chat, dir) {
     "code.md", plan = plan_as_text(plan), help = help_as_text(plan, planned_uses(plan))
   )
   files <- ask_for_code(chat, ask, plan)
+  plan <- without_unused(plan, files)
 
   dir.create(file.path(path, "R"), recursive = TRUE)
   write_code(path, files)

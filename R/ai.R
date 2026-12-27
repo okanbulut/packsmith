@@ -130,6 +130,6 @@ ask_until_usable <- function(chat, ask, type, read, problems_in, failure,
       "\nGive the complete reply again with these problems fixed."
     )
   }
-  if (!is.null(partly)) return(partly())
+  if (!is.null(partly) && !is.null(value <- partly())) return(value)
   abort_with(failure, problems, hint)
 }

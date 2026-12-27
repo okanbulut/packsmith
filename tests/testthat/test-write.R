@@ -87,9 +87,15 @@ test_that("helpers from a package in the plan may be used, if they exist", {
   expect_match(files_problems(list(flag_careless = helped("ellmer::chat")), plan), "not in the plan")
 })
 
-test_that("code that drops a planned reuse is refused", {
+test_that("code that drops a planned reuse is sent back, and refused if the package was named", {
   plan <- toy_plan()
   plan$functions[[1]]$uses <- list("psych::alpha", "stats::median")
+  chat <- fake_chat(rep(list(flag_reply()), 3))
+  expect_message(write_package(plan, chat, withr::local_tempdir()), "does without")
+  expect_length(chat$log$prompts, 3)
+  expect_match(chat$log$prompts[2], "plan reuses psych::alpha", fixed = TRUE)
+
+  plan$named <- "psych"
   chat <- fake_chat(rep(list(flag_reply()), 3))
   expect_error(
     write_package(plan, chat, withr::local_tempdir()),
