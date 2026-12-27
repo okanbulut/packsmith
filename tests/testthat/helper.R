@@ -92,8 +92,23 @@ fake_chat <- function(replies) {
   start()
 }
 
-look_reply <- function(..., question = NULL) {
-  list(question = question, queries = list(...))
+look_reply <- function(..., question = NULL, named = list(), suggested = list()) {
+  list(question = question, queries = list(...), named = named, suggested = suggested)
+}
+
+# Stands in for CRAN: every package has the same help page. Returns the names of
+# the packages that were asked for.
+local_fake_cran <- function(failing = character(), env = parent.frame()) {
+  asked <- new.env()
+  asked$names <- character()
+  local_mocked_bindings(fetch_all = function(urls, ...) {
+    asked$names <- c(asked$names, names(urls))
+    pages <- rep(list(testthat::test_path("fixtures/toyrasch.html")), length(urls))
+    names(pages) <- names(urls)
+    pages[names(urls) %in% failing] <- list(NULL)
+    pages
+  }, .env = env)
+  asked
 }
 
 # Replace whole fields. modifyList() would merge nested lists instead.

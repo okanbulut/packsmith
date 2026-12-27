@@ -10,8 +10,10 @@ make_package(description, chat = NULL, ask = interactive())
 \item{description}{What you need, in plain language. Say so if you want
 something written from scratch rather than built on existing packages.}
 
-\item{chat}{An ellmer chat, or the name of a model provider such as
-\code{"openai"} or \code{"ollama/llama3.2"}. By default, \code{getOption("packsmith.chat")},
+\item{chat}{The name of a model provider, such as \code{"openai"} or
+\code{"ollama/<model>"}, or a chat made with ellmer, such as
+\code{\link[ellmer:chat_openai_compatible]{ellmer::chat_openai_compatible()}} for any service that works like OpenAI's.
+By default, \code{getOption("packsmith.chat")},
 or a provider whose key is set.}
 
 \item{ask}{Whether to ask you before building, installing packages or running

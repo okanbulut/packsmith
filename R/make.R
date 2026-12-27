@@ -50,8 +50,10 @@ install_from_cran <- function(packages) {
 #'
 #' @param description What you need, in plain language. Say so if you want
 #'   something written from scratch rather than built on existing packages.
-#' @param chat An ellmer chat, or the name of a model provider such as
-#'   `"openai"` or `"ollama/llama3.2"`. By default, `getOption("packsmith.chat")`,
+#' @param chat The name of a model provider, such as `"openai"` or
+#'   `"ollama/<model>"`, or a chat made with ellmer, such as
+#'   [ellmer::chat_openai_compatible()] for any service that works like OpenAI's.
+#'   By default, `getOption("packsmith.chat")`,
 #'   or a provider whose key is set.
 #' @param ask Whether to ask you before building, installing packages or running
 #'   risky code. With `FALSE`, the plan is built as it is, and anything that

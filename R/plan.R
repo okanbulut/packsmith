@@ -4,7 +4,9 @@ look_type <- function() {
       "One question for the researcher, only if the request cannot be planned.",
       required = FALSE
     ),
-    queries = ellmer::type_array(ellmer::type_string("A search phrase."))
+    queries = ellmer::type_array(ellmer::type_string("A search phrase.")),
+    named = ellmer::type_array(ellmer::type_string("A package the researcher asks for.")),
+    suggested = ellmer::type_array(ellmer::type_string("Another package that would help."))
   )
 }
 
@@ -32,25 +34,38 @@ plan_type <- function() {
       against = text("For match: the package::function to compare with.",
                      required = FALSE),
       description = text("What is compared, and how close it should be.")
-    ))
+    )),
+    left_out = ellmer::type_array(ellmer::type_object(
+      package = text("A package the researcher named that the plan does not use."),
+      reason = text("Why it cannot do any part of this, in one short sentence.")
+    ), required = FALSE)
   )
+}
+
+# The best match of every query first, then the second best, and so on.
+best_matches <- function(queries, con, each, package = NULL) {
+  found <- lapply(queries, kb_search, n = each, package = package, con = con)
+  rank <- unlist(lapply(found, function(x) seq_len(nrow(x))))
+  unique(do.call(rbind, found)$id[order(rank)])
 }
 
 # What the knowledge base knows about the best matches, written for the AI.
 describe_candidates <- function(queries, con, each = 12, most = 40) {
-  found <- lapply(queries, kb_search, n = each, con = con)
-  # Take the best match of every query first, then the second best, and so on.
-  rank <- unlist(lapply(found, function(x) seq_len(nrow(x))))
-  ids <- unique(do.call(rbind, found)$id[order(rank)])
+  ids <- utils::head(best_matches(queries, con, each), most)
   if (length(ids) == 0) return("(nothing relevant was found)")
+  describe_functions(ids, con)
+}
+
+describe_functions <- function(ids, con) {
   rows <- DBI::dbGetQuery(con, "
     SELECT f.id, f.package, f.callable, f.title, f.description, f.usage, p.license,
       (SELECT group_concat(e.to_id, ', ') FROM edges e
        WHERE e.from_id = f.id AND e.type = 'implements') AS methods
     FROM functions f JOIN packages p ON p.name = f.package WHERE f.id = ?",
-    list(utils::head(ids, most))
+    list(ids)
   )
   rows <- rows[nzchar(rows$callable), ]
+  if (nrow(rows) == 0) return(NULL)
   short <- function(x, n) ifelse(is.na(x), "", substr(gsub("[[:space:]]+", " ", x), 1, n))
   calls <- vapply(seq_len(nrow(rows)), function(i) {
     names <- strsplit(gsub("^\\||\\|$", "", rows$callable[i]), "|", fixed = TRUE)[[1]]
@@ -99,7 +114,7 @@ name_problem <- function(name, con) {
 }
 
 # Everything wrong with a plan, in words the AI can act on.
-plan_problems <- function(plan, con) {
+plan_problems <- function(plan, con, named = character()) {
   problems <- name_problem(plan$name, con)
   add <- function(...) problems <<- c(problems, sprintf(...))
   names <- vapply(plan$functions, function(f) f$name, "")
@@ -121,6 +136,11 @@ plan_problems <- function(plan, con) {
     }
   }
 
+  explained <- vapply(plan$left_out, function(x) x$package, "")
+  for (package in setdiff(named, c(split_ids(ids)$package, explained))) {
+    add("The researcher asked for the package %s, but the plan does not use it. Use it, or give the reason in `left_out`.", package)
+  }
+
   checked <- vapply(plan$checks, function(check) check$fun, "")
   for (name in setdiff(names, checked)) add("%s() has no check.", name)
   for (name in setdiff(checked, names)) {
@@ -138,7 +158,7 @@ plan_problems <- function(plan, con) {
 }
 
 # AI replies may use "" or NULL for "nothing here".
-tidy_plan <- function(plan) {
+tidy_plan <- function(plan, named = character()) {
   empty <- function(x) is.null(x) || !nzchar(trimws(x)) || tolower(x) %in% c("none", "null")
   if (empty(plan$existing)) plan["existing"] <- list(NULL)
   plan$existing <- if (!is.null(plan$existing)) sub("\\(.*", "", plan$existing)
@@ -150,6 +170,10 @@ tidy_plan <- function(plan) {
     f$uses <- as.list(unique(sub("\\(.*", "", unlist(f$uses))))
     f
   })
+  used <- split_ids(c(planned_uses(plan), planned_comparisons(plan)))$package
+  plan$left_out <- Filter(function(x) {
+    x$package %in% setdiff(named, used) && !empty(x$reason)
+  }, plan$left_out)
   plan
 }
 
@@ -159,9 +183,15 @@ tidy_plan <- function(plan) {
 #' reuse, what to write, how missing data is treated, and how the numbers will
 #' be checked. Nothing is built. [make_package()] calls this for you.
 #'
+#' Packages that you name are always considered: the plan uses them, or says why
+#' not. packsmith may also suggest others from anywhere on CRAN. It reads the help
+#' pages of a package from CRAN when it first needs them.
+#'
 #' @param description What you need, in plain language.
-#' @param chat An ellmer chat, or the name of a model provider such as
-#'   `"openai"` or `"ollama/llama3.2"`. By default, `getOption("packsmith.chat")`,
+#' @param chat The name of a model provider, such as `"openai"` or
+#'   `"ollama/<model>"`, or a chat made with ellmer, such as
+#'   [ellmer::chat_openai_compatible()] for any service that works like OpenAI's.
+#'   By default, `getOption("packsmith.chat")`,
 #'   or a provider whose key is set.
 #' @param con A connection from `kb_open()`. Opened for you by default.
 #' @return A `packsmith_plan`. If the request was too vague to plan, its
@@ -180,17 +210,43 @@ plan_package <- function(description, chat = NULL, con = NULL) {
   chat <- fresh_chat(get_chat(chat))
 
   look <- ask_ai(
-    chat, prompt("look.md", description = description), look_type()
+    chat,
+    prompt("look.md", description = description, words = names_in_request(description, con)),
+    look_type()
   )
   if (nzchar(trimws(look$question %||% "")) && length(look$queries) == 0) {
     return(new_plan(list(question = look$question, functions = list()), description))
   }
 
-  candidates <- describe_candidates(c(description, unlist(look$queries)), con)
+  names_of <- function(x) {
+    # The AI may write "mirt::mirt" for "mirt".
+    setdiff(unique(trimws(sub("::.*", "", as.character(unlist(x))))), base_packages())
+  }
+  wanted <- names_of(look$named)
+  named <- real_packages(wanted, con)
+  unknown <- wanted[!tolower(wanted) %in% tolower(named)]
+  if (length(unknown)) {
+    cli::cli_inform(c("!" = "There is no package called {.pkg {unknown}} on CRAN, so
+                             the plan does without it."))
+  }
+  suggested <- setdiff(real_packages(names_of(look$suggested), con), named)
+  ready <- kb_learn(c(named, utils::head(suggested, 3)), con)
+  named <- intersect(named, ready)
+
+  queries <- c(description, unlist(look$queries))
+  candidates <- c(
+    vapply(ready, describe_package, "", queries = queries, con = con),
+    describe_candidates(queries, con)
+  )
   plan <- ask_until_usable(
-    chat, prompt("plan.md", candidates = candidates), plan_type(),
-    read = tidy_plan,
-    problems_in = function(plan) plan_problems(plan, con),
+    chat,
+    prompt(
+      "plan.md", candidates = paste(candidates, collapse = "\n"),
+      named = if (length(named)) paste(named, collapse = ", ") else "(none)"
+    ),
+    plan_type(),
+    read = function(plan) tidy_plan(plan, named),
+    problems_in = function(plan) plan_problems(plan, con, named),
     failure = "The AI could not produce a usable plan.",
     hint = c(i = "Try again, or describe the package in more detail.")
   )
@@ -249,6 +305,10 @@ print.packsmith_plan <- function(x, ...) {
       by <- vapply(by, function(f) paste0(f$name, "()"), "")
       say(id, " (for ", paste(by, collapse = ", "), ")")
     }
+  }
+  if (length(x$left_out)) {
+    cat("Left out:\n")
+    for (one in x$left_out) say(one$package, ": ", one$reason)
   }
   cat("Writing:\n")
   for (f in x$functions) say(f$name, "(): ", f$purpose)

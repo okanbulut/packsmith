@@ -4,12 +4,15 @@
 \alias{kb_search}
 \title{Search the knowledge base}
 \usage{
-kb_search(query, n = 10, con = NULL)
+kb_search(query, n = 10, package = NULL, con = NULL)
 }
 \arguments{
 \item{query}{What you are looking for, in plain language.}
 
 \item{n}{The largest number of results to return.}
+
+\item{package}{Look only in this package, such as \code{"mirt"}. By default, in all
+psychometric packages and the packages you kept.}
 
 \item{con}{A connection from \code{kb_open()}. Opened for you by default.}
 }
@@ -25,5 +28,6 @@ key once the knowledge base has been built with \code{\link[=kb_build]{kb_build(
 \examples{
 \dontrun{
 kb_search("coefficient omega with confidence intervals")
+kb_search("person fit", package = "mirt")
 }
 }

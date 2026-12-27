@@ -56,8 +56,38 @@ prompt <- function(file, ...) {
   text
 }
 
+# A model on this computer can need many minutes for one reply. ellmer gives up
+# after five, unless the person chose another limit.
+allow_time <- function(chat) {
+  url <- tryCatch(attr(chat$get_provider(), "base_url"), error = function(e) NULL)
+  local <- grepl("^https?://(localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|\\[::1\\])([:/]|$)", url %||% "")
+  limit <- getOption("ellmer_timeout_s")
+  options(ellmer_timeout_s = if (is.null(limit) && local) 3600 else limit)
+}
+
+# Say what to do about the two problems that other models and services often have.
+explain_refusal <- function(e) {
+  said <- conditionMessage(e)
+  if (grepl("context (size|length|window)|maximum context|too many tokens", said, ignore.case = TRUE)) {
+    abort_with(
+      "The request does not fit into the space this model has for a conversation.", said,
+      i = "packsmith needs about 32,000 tokens. Ollama gives a model far less by
+           default: set {.envvar OLLAMA_CONTEXT_LENGTH} to 32768 and restart Ollama."
+    )
+  }
+  if (grepl("lexical error|parse error|response_format|json_schema", said, ignore.case = TRUE)) {
+    abort_with(
+      "This model did not reply in the form that packsmith needs.", said,
+      i = "Choose a model and a service that support structured output (JSON schema)."
+    )
+  }
+  stop(e)
+}
+
 # Ask for a structured reply, trying again if the service has a passing problem.
 ask_ai <- function(chat, ask, type) {
+  before <- allow_time(chat)
+  on.exit(options(before))
   passing <- function(e) {
     inherits(e, "httr2_failure") ||
       (inherits(e, "httr2_http") && isTRUE(e$status >= 500))
@@ -68,7 +98,7 @@ ask_ai <- function(chat, ask, type) {
       error = identity
     )
     if (!inherits(reply, "error")) return(reply$value)
-    if (!passing(reply)) stop(reply)
+    if (!passing(reply)) explain_refusal(reply)
     if (attempt < 4) {
       cli::cli_inform(c("!" = "The AI service did not respond. Trying again."))
       Sys.sleep(getOption("packsmith.wait", 2) * 2^attempt)

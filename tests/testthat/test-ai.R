@@ -53,3 +53,54 @@ test_that("giving up says what was wrong last", {
     "problem c"
   )
 })
+
+failing_chat <- function(message, url = "https://api.example.org/v1", class = character()) {
+  chat <- fake_chat(list())
+  chat$tries <- new.env()
+  chat$tries$n <- 0
+  chat$chat_structured <- function(...) {
+    chat$tries$n <- chat$tries$n + 1
+    chat$tries$timeout <- getOption("ellmer_timeout_s")
+    stop(errorCondition(message, class = class))
+  }
+  chat$get_provider <- function() structure(list(), base_url = url)
+  chat
+}
+
+test_that("a model with too little room says how to give it more", {
+  for (message in c(
+    "HTTP 400 Bad Request.\nrequest (12986 tokens) exceeds the available context size (4096 tokens), try increasing it",
+    "This model's maximum context length is 8192 tokens. However, you requested 9000 tokens."
+  )) {
+    expect_error(ask_ai(failing_chat(message), "x", NULL), "OLLAMA_CONTEXT_LENGTH")
+  }
+})
+
+test_that("a model that cannot give structured replies is named as the problem", {
+  for (message in c(
+    "lexical error: invalid char in json text.\n   Sure! Here is {your} plan",
+    "HTTP 400 Bad Request.\nresponse_format is not supported by this model"
+  )) {
+    expect_error(ask_ai(failing_chat(message), "x", NULL), "structured output")
+  }
+})
+
+test_that("any other problem is passed on as it is", {
+  expect_error(ask_ai(failing_chat("HTTP 401 Unauthorized."), "x", NULL),
+               "^HTTP 401 Unauthorized.$")
+})
+
+test_that("a model on this computer gets more time, unless the person chose a limit", {
+  waited <- function(url) {
+    chat <- failing_chat("no", url)
+    try(ask_ai(chat, "x", NULL), silent = TRUE)
+    chat$tries$timeout
+  }
+  withr::local_options(ellmer_timeout_s = NULL)
+  expect_equal(waited("http://localhost:11434/v1"), 3600)
+  expect_equal(waited("http://127.0.0.1:8000/v1"), 3600)
+  expect_null(waited("https://api.example.org/v1"))
+  expect_null(getOption("ellmer_timeout_s"))
+  withr::local_options(ellmer_timeout_s = 60)
+  expect_equal(waited("http://localhost:11434/v1"), 60)
+})

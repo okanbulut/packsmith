@@ -41,11 +41,46 @@ Making packages needs an AI model. packsmith uses a provider whose key is alread
 set in R, such as `OPENAI_API_KEY`. To choose one yourself:
 
 ```{r}
-options(packsmith.chat = "openai")   # or "anthropic", "ollama/llama3.2", ...
+options(packsmith.chat = "openai")   # or "anthropic", "google_gemini", ...
 ```
 
-Models that run on your own computer through Ollama cost nothing, but only
-OpenAI's default model has been tested so far.
+Put this line in your `.Rprofile` to keep the choice.
+
+### A model on your own computer
+
+Models that run through [Ollama](https://ollama.com) are free, and nothing you
+write leaves your computer. Give Ollama more room than it uses by default, because
+a plan does not fit into 4,096 tokens: set `OLLAMA_CONTEXT_LENGTH` to 32768 and
+start Ollama again. Then name a model that you have downloaded:
+
+```{r}
+options(packsmith.chat = "ollama/<model>")
+```
+
+Expect to wait: without a graphics card, one plan can take ten minutes or more.
+Small models may also not manage a good plan. Complete builds have been tried only
+with OpenAI's default model so far.
+
+### Another service that works like OpenAI's
+
+Many services and servers accept requests in OpenAI's format, such as vLLM, LM
+Studio, or a server at your university. Give the address, the model and the key:
+
+```{r}
+options(packsmith.chat = ellmer::chat_openai_compatible(
+  base_url = "https://api.example.org/v1",
+  model = "name-of-the-model",
+  credentials = function() Sys.getenv("MY_SERVICE_KEY")
+))
+```
+
+**Always give `credentials`.** Without them, ellmer sends your OpenAI key to that
+address if you have one. The model must support structured output (JSON schema).
+ellmer also has ready-made functions for many services, such as
+`ellmer::chat_openrouter()`, `chat_azure_openai()` and `chat_groq()`, which can be
+used in the same way.
+
+### What is sent
 
 Your request, the plan, the generated code and its test results go to that provider,
 with help pages and the names of relevant packages you have installed. packsmith
@@ -71,7 +106,12 @@ It helps to say:
 
 - the method and the design, as you would in a methods section;
 - what the result should contain, such as standard errors or a plot;
+- the packages you want it to build on or compare with, such as "with psych and
+  mirt". packsmith always considers them, and says why if it leaves one out;
 - "from scratch", if you do not want it to build on existing packages.
+
+packsmith may also suggest packages you did not name, from anywhere on CRAN. It
+reads their help pages when it needs them, and asks before it installs anything.
 
 You see the plan first. **Read the assumptions it states.** The checks can confirm
 that numbers are right for a model, not that the model suits your data.

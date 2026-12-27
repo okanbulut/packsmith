@@ -9,8 +9,10 @@ plan_package(description, chat = NULL, con = NULL)
 \arguments{
 \item{description}{What you need, in plain language.}
 
-\item{chat}{An ellmer chat, or the name of a model provider such as
-\code{"openai"} or \code{"ollama/llama3.2"}. By default, \code{getOption("packsmith.chat")},
+\item{chat}{The name of a model provider, such as \code{"openai"} or
+\code{"ollama/<model>"}, or a chat made with ellmer, such as
+\code{\link[ellmer:chat_openai_compatible]{ellmer::chat_openai_compatible()}} for any service that works like OpenAI's.
+By default, \code{getOption("packsmith.chat")},
 or a provider whose key is set.}
 
 \item{con}{A connection from \code{kb_open()}. Opened for you by default.}
@@ -23,4 +25,9 @@ A \code{packsmith_plan}. If the request was too vague to plan, its
 Looks for existing functions in the knowledge base and drafts a plan: what to
 reuse, what to write, how missing data is treated, and how the numbers will
 be checked. Nothing is built. \code{\link[=make_package]{make_package()}} calls this for you.
+}
+\details{
+Packages that you name are always considered: the plan uses them, or says why
+not. packsmith may also suggest others from anywhere on CRAN. It reads the help
+pages of a package from CRAN when it first needs them.
 }

@@ -39,6 +39,8 @@ no_matches <- function() {
 #'
 #' @param query What you are looking for, in plain language.
 #' @param n The largest number of results to return.
+#' @param package Look only in this package, such as `"mirt"`. By default, in all
+#'   psychometric packages and the packages you kept.
 #' @param con A connection from `kb_open()`. Opened for you by default.
 #' @return A data frame with the best matches first: `id` (package and help
 #'   topic), `title`, the psychometric `methods` it is linked to, the package's
@@ -47,8 +49,9 @@ no_matches <- function() {
 #' @examples
 #' \dontrun{
 #' kb_search("coefficient omega with confidence intervals")
+#' kb_search("person fit", package = "mirt")
 #' }
-kb_search <- function(query, n = 10, con = NULL) {
+kb_search <- function(query, n = 10, package = NULL, con = NULL) {
   w <- getOption("packsmith.search_weights", search_weights)
   if (is.null(con)) {
     con <- kb_open()
@@ -58,17 +61,28 @@ kb_search <- function(query, n = 10, con = NULL) {
   words <- query_words(query)
   if (length(words) == 0) return(no_matches())
 
+  # Packages read later, on request, are found only when asked for by name.
+  within <- if (is.null(package)) {
+    DBI::dbGetQuery(con, "SELECT name FROM packages WHERE psychometric = 1")$name
+  } else {
+    package
+  }
+  within <- as.character(jsonlite::toJSON(within))
   text <- DBI::dbGetQuery(con, "
     SELECT id, -bm25(search, 0, ?, ?, ?) AS relevance FROM search
-    WHERE search MATCH ? ORDER BY relevance DESC LIMIT 500",
-    list(w$name, w$title, w$body, paste0('"', words, '"', collapse = " OR "))
+    WHERE search MATCH ? AND id IN (
+      SELECT id FROM functions WHERE package IN (SELECT value FROM json_each(?)))
+    ORDER BY relevance DESC LIMIT 500",
+    list(w$name, w$title, w$body, paste0('"', words, '"', collapse = " OR "), within)
   )
   methods <- query_methods(query, con)
   linked <- DBI::dbGetQuery(con, "
     SELECT from_id AS id, COUNT(*) AS shared FROM edges
     WHERE type = 'implements' AND to_id IN (SELECT value FROM json_each(?))
+      AND from_id IN (
+        SELECT id FROM functions WHERE package IN (SELECT value FROM json_each(?)))
     GROUP BY from_id",
-    list(as.character(jsonlite::toJSON(as.character(methods))))
+    list(as.character(jsonlite::toJSON(as.character(methods))), within)
   )
 
   found <- merge(text, linked, by = "id", all = TRUE)

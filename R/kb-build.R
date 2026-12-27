@@ -10,20 +10,26 @@ kb_fill <- function(con, packages, functions, methods = read_methods()) {
   packages$depends <- NULL
   if (is.null(packages$source)) packages$source <- "cran"
   kb_add(con, "packages", packages)
-  kb_add(con, "functions", functions)
   kb_add(con, "methods", methods)
+  kb_add(con, "edges", kb_link(
+    rep(packages$name, lengths(depends)), "depends", as.character(unlist(depends))
+  ))
+  kb_add_functions(con, functions, methods)
+}
 
-  tags <- tag_methods(functions, methods)
-  link <- function(from, type, to) {
-    data.frame(
-      from_id = from, type = rep(type, length(from)), to_id = to,
-      evidence = rep(NA_character_, length(from))
-    )
-  }
+kb_link <- function(from, type, to) {
+  data.frame(
+    from_id = from, type = rep(type, length(from)), to_id = to,
+    evidence = rep(NA_character_, length(from))
+  )
+}
+
+kb_add_functions <- function(con, functions, methods = read_methods()) {
+  if (is.null(functions) || nrow(functions) == 0) return(invisible(con))
+  kb_add(con, "functions", functions)
   kb_add(con, "edges", rbind(
-    link(rep(packages$name, lengths(depends)), "depends", as.character(unlist(depends))),
-    link(functions$package, "contains", functions$id),
-    tags
+    kb_link(functions$package, "contains", functions$id),
+    tag_methods(functions, methods)
   ))
 
   blank <- function(x) ifelse(is.na(x), "", x)
@@ -95,11 +101,15 @@ kb_build <- function(path = kb_path()) {
   invisible(path)
 }
 
+help_page_urls <- function(packages) {
+  urls <- sprintf("%s/web/packages/%s/refman/%s.html", cran_mirror, packages, packages)
+  stats::setNames(urls, packages)
+}
+
 # A page that fails is tried once more. If more than a few still fail, stop: a
 # partial knowledge base must not replace a good one.
 fetch_help_pages <- function(packages, allowed = 5) {
-  urls <- sprintf("%s/web/packages/%s/refman/%s.html", cran_mirror, packages, packages)
-  names(urls) <- packages
+  urls <- help_page_urls(packages)
   pages <- fetch_all(urls)
   missing <- lengths(pages) == 0
   if (any(missing)) {

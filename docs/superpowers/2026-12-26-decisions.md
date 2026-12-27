@@ -70,3 +70,12 @@ Each line gives the decision, the reason, and what it costs if it is wrong.
 
 - a settings file that names another startup file (R_PROFILE_USER) replaced the one callr gives a child session, on any system: errors were lost and the person's own .Rprofile was loaded — test-check "settings that name another startup file do not reach a child session" RED→GREEN
 - tests compared and pasted temporary paths in a form that differs on Windows and Mac — tests only, no change to packsmith
+
+## Named and suggested packages, other AI models (2026-12-27)
+
+- a package named in a request had no priority: in 2 of 3 plans that named mirt it was not used — test-bring "a package named in the request is offered even if the search ranks it low", "a plan that ignores a named package is sent back" RED→GREEN; the same two requests planned again with a real AI now use mirt
+- a named package may be left out only with a reason, which the plan shows. A package that cannot be found or read is reported and does not stop the plan
+- the AI may suggest up to 3 packages from anywhere on CRAN. Their help pages are read when first needed and stored, but stay out of the general search, so that searches for psychometric methods give the same results as before (search-check: 21 of 22 and 0.67 before and after)
+- not done: suggestions come from what the AI knows. The titles of all 26,204 packages in the knowledge base are not searched for further ideas
+- Ollama's default space for a conversation (4,096 tokens) is too small for a plan (about 13,000), and ellmer's limit of 5 minutes per reply is too short without a graphics card: both seen in a real trial. packsmith now explains the first and allows an hour for models on the same computer — test-ai RED→GREEN
+- ellmer::chat_openai_compatible() without `credentials` sends the OpenAI key to the other service (seen with a stand-in server): the guide warns about it

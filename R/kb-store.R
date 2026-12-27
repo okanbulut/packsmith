@@ -35,7 +35,10 @@ kb_open <- function(path = kb_path()) {
            access, but no AI key."
     ))
   }
-  DBI::dbConnect(RSQLite::SQLite(), path)
+  con <- DBI::dbConnect(RSQLite::SQLite(), path)
+  # Wait for another R session that is writing, rather than stop.
+  RSQLite::sqliteSetBusyHandler(con, 10000L)
+  con
 }
 
 # Insert rows, replacing any that share the table's key.

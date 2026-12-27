@@ -17,15 +17,18 @@ kb_build()                                  # once; needs internet, no AI key
 kb_search("differential item functioning")  # free and offline from here on
 ```
 
-Making packages needs an AI model. Set a key such as `OPENAI_API_KEY`, or use a
-free local model:
+Making packages needs an AI model. Set a key such as `OPENAI_API_KEY`, or use
+[a local model or another service](https://www.okanbulut.com/packsmith/articles/start.html#choose-an-ai-model):
 
 ```r
-options(packsmith.chat = "openai")          # or "anthropic", "ollama/llama3.2", ...
+options(packsmith.chat = "openai")          # or "anthropic", "ollama/<model>", ...
 
 make_package("Flag careless survey respondents using long-string,
               Mahalanobis distance and response time, with a plot")
 ```
+
+Name the packages you want it to build on, such as "with psych and mirt", and it
+always considers them. It also suggests others from anywhere on CRAN.
 
 You see a plan first: what is reused, what is written, how missing data is
 treated, and how the numbers will be checked. Then:
