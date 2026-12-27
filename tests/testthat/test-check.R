@@ -439,6 +439,30 @@ test_that("a number that happens to be whole is still a number", {
   expect_true(blind("expect_equal(average(c(5, 6))$n, 2)", low))
 })
 
+test_that("a count that was calculated is a result, the size of the data is not", {
+  code <- c(
+    "average <- function(x) {",
+    "  list(n = sum(!is.na(x)), row = seq_along(x), above = sum(x > 5, na.rm = TRUE),",
+    "       mean = mean(x, na.rm = TRUE) + 0.3)", "}"
+  )
+  blind <- function(...) {
+    toy <- local_toy_package(code, list("test-average-1.R" = c('test_that("n", {', ..., "})")))
+    results <- run_checks(toy$path, full = FALSE)$results
+    expect_equal(results$failed, 0)
+    results$blind
+  }
+  expect_false(blind("expect_equal(average(c(1, 2, 9, 9, 9))$above, 3)"))
+  expect_true(blind(
+    "result <- average(c(1, 2, 9, 9, NA))", "expect_equal(result$n, 4)",
+    "expect_equal(result$row, 1:5)"
+  ))
+  # Looking at the data leaves random numbers as they were.
+  expect_true(blind(
+    "set.seed(1)", "expect_equal(average(stats::rnorm(5))$n, 5)", "after <- stats::runif(1)",
+    "set.seed(1)", "stats::rnorm(5)", "expect_equal(after, stats::runif(1))"
+  ))
+})
+
 test_that("the author of the code sees what the functions it calls returned", {
   toy <- local_toy_package(
     c("average <- function(x) {", "  warning('No mean found.')",

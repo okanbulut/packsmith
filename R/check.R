@@ -186,26 +186,45 @@ watch_check <- function(file, path, name, fun, lib) {
 }
 
 # Whether a check that passed would also pass with other numbers. It then confirms
-# nothing, whatever it compares. Counts are left alone if there is anything else to
-# change, because the right number of rows says nothing about a calculation. A place
-# that holds a fraction in any call is not a count, even if it is 0 in another.
+# nothing, whatever it compares. Whole numbers that only repeat what was put in are
+# left alone if there is anything else to change, because the right number of rows says
+# nothing about a calculation. A place that holds a result in any call is not such a
+# number, even if it is 0 in another.
 is_blind <- function(file, name, fun, lib) {
   tryCatch(run_child(function(file, name, fun) {
     space <- asNamespace(name)
     original <- space[[fun]]
     changed <- FALSE
-    fractions <- character()
+    results <- character()
     is_number <- function(x) (is.numeric(x) || (is.logical(x) && all(is.na(x)))) && length(x)
     within <- function(x, at, visit) {
       part <- if (is.null(names(x))) seq_along(x) else names(x)
       x <- unclass(x)
       lapply(seq_along(x), function(i) visit(x[[i]], paste0(at, "$", part[i])))
     }
-    note <- function(x, at = "") {
+    # The numbers that were put in, and how many there are of them.
+    put_in <- function(x) {
+      own <- if (is.list(x)) unlist(lapply(unclass(x), put_in), recursive = FALSE)
+      if (!is.list(x) && !is.atomic(x)) return(NULL)
+      size <- if (length(x) > 1) c(length(x), dim(x))
+      if (length(dim(x)) == 2) {
+        whole <- sum(stats::complete.cases(x))
+        size <- c(size, whole, nrow(x) - whole)
+      }
+      if (is.atomic(x) && length(x) > 1) size <- c(size, sum(is.na(x)), sum(!is.na(x)))
+      c(own, if (is.numeric(x)) list(as.vector(x)), as.list(size))
+    }
+    repeats <- function(x, given) {
+      x <- as.vector(x)
+      one <- unlist(given[lengths(given) == 1])
+      all(x %in% one) || (length(x) > 1 && all(x == seq_along(x))) ||
+        any(vapply(given, function(g) length(g) == length(x) && isTRUE(all(g == x)), NA))
+    }
+    note <- function(x, given, at = "") {
       if (is.list(x)) {
-        within(x, at, note)
-      } else if (is_number(x) && (anyNA(x) || any(x != round(x)))) {
-        fractions <<- union(fractions, at)
+        within(x, at, function(x, at) note(x, given, at))
+      } else if (is_number(x) && (anyNA(x) || any(x != round(x)) || !repeats(x, given))) {
+        results <<- union(results, at)
       }
     }
     change <- function(x, all, at = "") {
@@ -213,7 +232,7 @@ is_blind <- function(file, name, fun, lib) {
         kept <- attributes(x)
         x <- within(x, at, function(x, at) change(x, all, at))
         attributes(x) <- kept
-      } else if (is_number(x) && (all || at %in% fractions)) {
+      } else if (is_number(x) && (all || at %in% results)) {
         changed <<- TRUE
         x[] <- ifelse(is.na(x), 1, 2 * x + 1)
       }
@@ -221,9 +240,14 @@ is_blind <- function(file, name, fun, lib) {
     }
     altered <- function(...) {
       call <- sys.call()
+      call[[1]] <- list
+      caller <- parent.frame()
+      given <- withr::with_preserve_seed(tryCatch(
+        suppressMessages(suppressWarnings(eval(call, caller))), error = function(e) list()
+      ))
       call[[1]] <- original
-      value <- eval(call, parent.frame())
-      note(value)
+      value <- eval(call, caller)
+      note(value, put_in(c(given, Filter(is.numeric, as.list(formals(original))))))
       changed <<- FALSE
       other <- change(value, all = FALSE)
       if (changed) other else change(value, all = TRUE)
@@ -231,7 +255,7 @@ is_blind <- function(file, name, fun, lib) {
     unlockBinding(fun, space)
     assign(fun, altered, envir = space)
     repeat {
-      known <- fractions
+      known <- results
       out <- testthat::test_file(
         file, package = name, load_package = "installed", reporter = "silent",
         stop_on_failure = FALSE
@@ -239,7 +263,7 @@ is_blind <- function(file, name, fun, lib) {
       type <- unlist(lapply(out, function(test) lapply(test$results, function(r) class(r)[1])))
       noticed <- any(type %in% c("expectation_failure", "expectation_error"))
       # Later calls may have shown that an earlier one held no count.
-      if (noticed || length(fractions) == length(known)) break
+      if (noticed || length(results) == length(known)) break
     }
     changed && !noticed
   }, list(file = file, name = name, fun = fun), libpath = c(lib, .libPaths()),

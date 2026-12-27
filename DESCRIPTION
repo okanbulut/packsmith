@@ -28,10 +28,10 @@ Imports:
     testthat (>= 3.0.0),
     tools,
     utils,
+    withr,
     xml2
 Suggests: 
-    pkgload,
-    withr
+    pkgload
 Config/testthat/edition: 3
 Config/Needs/website: pkgdown, rmarkdown
 Roxygen: list(markdown = TRUE)
