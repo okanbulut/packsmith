@@ -106,6 +106,9 @@ It helps to say:
 
 - the method and the design, as you would in a methods section;
 - what the result should contain, such as standard errors or a plot;
+- the functions you want, if you have them in mind: "with `item_stats()` for
+  difficulty, `reliability()` for alpha and `test_report()` that calls both". Each
+  one is written, checked and labelled separately;
 - the packages you want it to build on or compare with, such as "with psych and
   mirt". packsmith always considers them, and says why if it leaves one out;
 - "from scratch", if you do not want it to build on existing packages.
