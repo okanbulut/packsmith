@@ -114,7 +114,7 @@ check_parts <- function(files) {
 no_results <- function() {
   data.frame(
     fun = character(), which = character(), passed = integer(), failed = integer(),
-    skipped = integer(), message = character(), crash = character()
+    skipped = integer(), message = character(), crash = character(), seen = character()
   )
 }
 
@@ -123,29 +123,94 @@ no_revisions <- function() {
              after = character())
 }
 
+# What the existing functions returned when a check called them. The author of the
+# check may see that. What the package itself returned stays hidden.
+seen_in_check <- function(file, name, lib) {
+  used <- used_functions(paste(readLines(file, encoding = "UTF-8"), collapse = "\n"))
+  used <- used[!used$package %in% c(base_packages(), "testthat", name), ]
+  if (nrow(used) == 0) return("")
+  tryCatch(run_child(function(file, name, used) {
+    seen <- character()
+    for (i in seq_len(nrow(used))) local({
+      id <- paste0(used$package[i], "::", used$name[i])
+      note <- function(value) {
+        if (id %in% names(seen)) return()
+        text <- utils::capture.output(utils::str(
+          value, max.level = 2, vec.len = 2, list.len = 30, give.attr = FALSE
+        ))
+        seen[[id]] <<- substr(paste(text, collapse = "\n"), 1, 2500)
+      }
+      space <- asNamespace(used$package[i])
+      if (is.function(space[[used$name[i]]])) {
+        suppressMessages(trace(
+          used$name[i], where = space, print = FALSE,
+          exit = as.call(list(note, quote(returnValue())))
+        ))
+      }
+    })
+    testthat::test_file(
+      file, package = name, load_package = "installed", reporter = "silent",
+      stop_on_failure = FALSE
+    )
+    paste0(names(seen), "() returned:\n", seen, collapse = "\n\n")
+  }, list(file = file, name = name, used = used), libpath = c(lib, .libPaths()),
+  timeout = time_limit() / 2), error = function(e) "")
+}
+
 run_check_files <- function(path, name, lib) {
   dir <- file.path(path, "tests", "testthat")
   files <- list.files(dir, "^test-.*\\.R$")
   if (length(files) == 0) return(no_results())
-  tests <- run_child(function(dir, name) {
-    out <- testthat::test_dir(
-      dir, package = name, load_package = "installed", reporter = "silent",
-      stop_on_failure = FALSE
-    )
-    lapply(out, function(test) list(
-      file = test$file,
-      name = test$test,
-      type = vapply(test$results, function(r) class(r)[1], ""),
-      message = vapply(test$results, conditionMessage, ""),
-      # An error that did not come from inside the package is the check's own.
-      own = vapply(test$results, function(r) {
-        inherits(r, "expectation_error") && !name %in% r$trace$namespace
-      }, NA)
-    ))
-  }, list(dir = dir, name = name), libpath = c(lib, .libPaths()))
+  done <- tempfile("checked")
+  dir.create(done)
+  on.exit(unlink(done, recursive = TRUE))
+  # Each file's result is saved at once, so that it survives if a later one hangs.
+  run_files <- function(files, limit) {
+    run_child(function(dir, files, name, done) {
+      for (file in files) {
+        out <- testthat::test_file(
+          file.path(dir, file), package = name, load_package = "installed",
+          reporter = "silent", stop_on_failure = FALSE
+        )
+        result <- lapply(out, function(test) {
+          type <- vapply(test$results, function(r) class(r)[1], "")
+          message <- vapply(test$results, conditionMessage, "")
+          # An error that did not come from inside the package is the check's own.
+          # So is a comparison with nothing.
+          own <- vapply(test$results, function(r) {
+            inherits(r, "expectation_error") && !name %in% r$trace$namespace
+          }, NA)
+          empty <- type == "expectation_failure" &
+            grepl("(^|\n) *`expected`(: *(\n|$)| is NULL)", message)
+          message[empty] <- paste0(
+            message[empty], "\nThe expected value is empty, so the check reads something",
+            " from its reference that is not there."
+          )
+          list(name = test$test, type = type, message = message, own = own | empty)
+        })
+        saveRDS(result, file.path(done, file))
+      }
+    }, list(dir = dir, files = files, name = name, done = done),
+    libpath = c(lib, .libPaths()), timeout = limit)
+  }
+  tryCatch(run_files(files, time_limit()), callr_timeout_error = function(e) {
+    # Together they took too long. Run the rest one by one, to see which is slow.
+    limit <- time_limit() / 2
+    for (file in setdiff(files, list.files(done))) {
+      tryCatch(run_files(file, limit), callr_timeout_error = function(e) {
+        saveRDS(list(list(
+          name = "this check", type = "expectation_error", own = TRUE,
+          message = sprintf(
+            "It did not finish within %s seconds. Use less data or fewer repetitions.", limit
+          )
+        )), file.path(done, file))
+      })
+    }
+  })
+  tests <- lapply(stats::setNames(files, files), function(file) readRDS(file.path(done, file)))
 
   rows <- lapply(files, function(file) {
-    mine <- Filter(function(test) basename(test$file) == file, tests)
+    mine <- tests[[file]]
     type <- unlist(lapply(mine, `[[`, "type"))
     bad <- c("expectation_failure", "expectation_error")
     messages <- unlist(lapply(mine, function(test) {
@@ -157,7 +222,8 @@ run_check_files <- function(path, name, lib) {
       check_parts(file),
       passed = sum(type == "expectation_success"), failed = sum(type %in% bad),
       skipped = sum(type == "expectation_skip"),
-      message = paste(messages, collapse = "\n"), crash = paste(crash, collapse = "\n")
+      message = paste(messages, collapse = "\n"), crash = paste(crash, collapse = "\n"),
+      seen = if (any(type %in% bad)) seen_in_check(file.path(dir, file), name, lib) else ""
     )
   })
   do.call(rbind, rows)
@@ -372,6 +438,11 @@ check_problems <- function(file, code, fun, against, needs_na, plan) {
   ))) {
     add("%s uses the package %s, which is not part of the plan.", file, package)
   }
+  for (i in which(is_installed(used$package) & !used$internal)) {
+    if (!used$name[i] %in% reachable(used$package[i])) {
+      add("%s uses %s::%s, which does not exist.", file, used$package[i], used$name[i])
+    }
+  }
   circular <- intersect(paste0(used$package, "::", used$name), reused)
   for (id in circular[!split_ids(circular)$package %in% base_packages()]) {
     add("%s proves nothing with %s(), because the package itself uses %s().", file, id, id)
@@ -381,6 +452,7 @@ check_problems <- function(file, code, fun, against, needs_na, plan) {
 
 # Write the check files in a new conversation that sees the plan, never the code.
 # After a change, `only` the checks of some functions are written.
+# Returns the plan, in which a check that could not be written counts as `none`.
 write_checks <- function(plan, chat, path, only = names_of(plan$functions)) {
   chat <- fresh_chat(chat)
   wanted <- which(vapply(plan$checks, function(check) {
@@ -417,6 +489,7 @@ write_checks <- function(plan, chat, path, only = names_of(plan$functions)) {
       file = check_file(fun, "missing"), fun = fun, missing = TRUE
     ))
   )
+  usable <- list()
   files <- ask_until_usable(
     chat, ask, checks_type(),
     read = function(reply) {
@@ -430,13 +503,27 @@ write_checks <- function(plan, chat, path, only = names_of(plan$functions)) {
     problems_in = function(code) {
       unlist(lapply(wanted_files, function(want) {
         if (is.null(code[[want$file]])) return(sprintf("%s is missing.", want$file))
-        check_problems(
+        problems <- check_problems(
           want$file, code[[want$file]], want$fun, want$against, want$missing, plan
         )
+        if (length(problems) == 0) usable[[want$file]] <<- code[[want$file]]
+        problems
       }))
     },
-    failure = "The AI could not write usable checks for the numbers."
+    # One impossible check should not cost the person the whole package.
+    partly = function() usable
   )
+  for (want in wanted_files) {
+    if (want$file %in% names(files)) next
+    cli::cli_inform(c("!" = "A check for {.fn {want$fun}} could not be written."))
+    if (want$missing) {
+      plan$checks <- c(plan$checks, list(list(
+        fun = want$fun, kind = "none", description = "What it does with missing data."
+      )))
+    } else {
+      plan$checks[[want$number]]$kind <- "none"
+    }
+  }
 
   dir <- file.path(path, "tests", "testthat")
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
@@ -448,7 +535,7 @@ write_checks <- function(plan, chat, path, only = names_of(plan$functions)) {
       sprintf("test_check(\"%s\")", plan$name)),
     file.path(path, "tests", "testthat.R")
   )
-  invisible(path)
+  invisible(plan)
 }
 
 # ---- Repairing ---------------------------------------------------------------
@@ -552,7 +639,10 @@ recheck_once <- function(path, plan, results, rows, chat, approve, full) {
       tests = paste0(
         "### ", files, "\n\n", code,
         ifelse(crashed, paste0(
-          "\n\nThis test stopped with an error in its own code: ", failed$crash
+          "\n\nThis test has an error in its own code: ", failed$crash
+        ), ""),
+        ifelse(nzchar(failed$seen), paste0(
+          "\n\nWhen this test called existing functions, ", failed$seen
         ), ""),
         collapse = "\n\n"
       ),

@@ -56,9 +56,15 @@ describe_candidates <- function(queries, con, each = 12, most = 40) {
   describe_functions(ids, con)
 }
 
+used_by <- function(n) {
+  paste("used by", ifelse(n == 0, "no other", n), ifelse(n > 1, "packages", "package"))
+}
+
 describe_functions <- function(ids, con) {
   rows <- DBI::dbGetQuery(con, "
     SELECT f.id, f.package, f.callable, f.title, f.description, f.usage, p.license,
+      (SELECT COUNT(*) FROM edges e
+       WHERE e.to_id = f.package AND e.type = 'depends') AS users,
       (SELECT group_concat(e.to_id, ', ') FROM edges e
        WHERE e.from_id = f.id AND e.type = 'implements') AS methods
     FROM functions f JOIN packages p ON p.name = f.package WHERE f.id = ?",
@@ -73,7 +79,8 @@ describe_functions <- function(ids, con) {
   }, "")
   installed <- is_installed(rows$package)
   paste0(
-    "- ", calls, " [", rows$license, ifelse(installed, ", installed", ""), "]",
+    "- ", calls, " [", rows$license, ", ", used_by(rows$users),
+    ifelse(installed, ", installed", ""), "]",
     ifelse(is.na(rows$methods), "", paste0(" methods: ", rows$methods)), "\n  ",
     rows$title, ". ", short(rows$description, 220), "\n  usage: ",
     short(rows$usage, 260), collapse = "\n"

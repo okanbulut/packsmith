@@ -42,6 +42,13 @@ exports <- function(package) {
   }, error = function(e) loaded())
 }
 
+# What can be written after "package::", functions and data sets.
+reachable <- function(package) {
+  file <- file.path(system.file(package = package), "Meta", "data.rds")
+  data <- if (file.exists(file)) readRDS(file)
+  c(exports(package), if (length(data)) sub(" .*", "", data[, 1]))
+}
+
 # Packages the plan needs that are not installed.
 check_installed <- function(plan) {
   packages <- split_ids(c(planned_uses(plan), planned_comparisons(plan)))$package
@@ -117,7 +124,7 @@ code_problems <- function(name, code, plan) {
     id <- paste0(used$package[i], "::", used$name[i])
     if (used$internal[i]) {
       add("%s() uses the private function %s. Use exported functions only.", name, id)
-    } else if (!used$name[i] %in% exports(used$package[i])) {
+    } else if (!used$name[i] %in% reachable(used$package[i])) {
       add("%s() uses %s, which does not exist.", name, id)
     } else if (!used$package[i] %in% allowed) {
       add("%s() uses %s, which is not in the plan.", name, id)
@@ -152,6 +159,22 @@ names_called <- function(e) {
   })))
 }
 
+# Functions that the code of some files calls, although no file defines them and R
+# does not have them. Arguments and local variables may hold functions too.
+undefined_calls <- function(files, new) {
+  symbol <- function(x) if (is.symbol(x) || is.character(x)) as.character(x)
+  known <- lapply(files, function(code) walk(parse(text = code), function(call) {
+    name <- symbol(call[[1]])
+    if (identical(name, "function")) return(names(call[[2]]))
+    if (length(name) && name %in% c("<-", "=", "<<-", "assign")) symbol(call[[2]])
+  }))
+  known <- c(unlist(known), unlist(lapply(base_packages(), exports)))
+  lapply(files[new], function(code) {
+    called <- walk(parse(text = code), function(call) symbol(call[[1]]))
+    setdiff(unlist(called), known)
+  })
+}
+
 files_problems <- function(files, plan, new = names(files)) {
   planned <- vapply(plan$functions, function(f) f$name, "")
   reused <- Filter(function(id) {
@@ -164,7 +187,14 @@ files_problems <- function(files, plan, new = names(files)) {
   }))
   c(
     if (length(valid) == length(files)) {
-      sprintf("The plan reuses %s(), but the code does not.", setdiff(reused, called))
+      undefined <- undefined_calls(files, new)
+      c(
+        sprintf("The plan reuses %s(), but the code does not.", setdiff(reused, called)),
+        sprintf(
+          "The code for %s() calls %s(), which is not defined. Define it below that function, or call it as package::function().",
+          rep(names(undefined), lengths(undefined)), unlist(undefined)
+        )
+      )
     },
     sprintf("There is no code for %s().", setdiff(planned, names(files))),
     unlist(Map(function(name, code) code_problems(name, code, plan), new, files[new]))

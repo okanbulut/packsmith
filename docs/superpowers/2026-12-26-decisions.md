@@ -92,3 +92,15 @@ Each line gives the decision, the reason, and what it costs if it is wrong.
 - a package that could not be installed ended the build (seen with examly, whose own needs include system libraries). Now packsmith plans again without it, and leaves it out of plans until R restarts — test-make "a package that cannot be installed leads to another plan" RED→GREEN
 - real trials of change_package() with OpenAI's default model: two packages, two changes each (a plot, a choice between two models, one more statistic, a new function). All four ended with every function `matched` or `recovered`, in 1.9 to 3.1 minutes. Functions that the plan did not name stayed identical, and undo_change() brought back the version before
 - a check that looked into a drawing with trace() crashed in its own code and gave a false `failed`. Now a function that plots also returns what it shows, and checks may only test returned values — test-check "a check that could hide a failure is sent back" RED→GREEN
+
+## Weak spots found with typical requests (2026-12-27)
+
+30 typical requests were written down before any was tried (`data-raw/requests.csv`). A first round ran numbers 1 to 18: 10 packages with every function `matched` or `recovered`, 4 labelled `failed`, 4 stopped. The causes were in packsmith, not in the statistics, and led to these changes:
+
+- a check that the AI cannot write in three tries no longer ends the build. It is left out, counts as `none`, and the label says that not all could be checked — test-check "a check that cannot be written is left out of the evidence", test-make "a check that cannot be written does not stop the build" RED→GREEN
+- a function to compare with must be able to start from the data (rule for plans only)
+- one slow check made all checks count as not run, and the code was then repaired in vain. When time runs out, the unfinished checks now run one by one, and the slow one goes back to its author — test-check "one slow check does not take the others with it" RED→GREEN
+- a check may not call functions that do not exist. The code was already held to that — test-check "a check that could hide a failure is sent back" RED→GREEN
+- a repair called a helper that it never defined. That is now noticed before the code runs — test-write "a helper that is called but not defined is noticed" RED→GREEN; no false alarm in 34 packages built so far
+- a check that read a column its reference does not have compared the package with nothing and gave a false `failed`. An empty expected value now counts as a slip in the check, and the author of a failed check is shown what the reference functions returned, never what the package returned — test-check "a check that misreads its reference is told what the reference returned" RED→GREEN; the package in question changed from `failed` to `matched`
+- plans often chose packages that no other package uses. The AI now sees how many packages rely on each one, and is asked to prefer well-used ones — test-plan "the AI is told how many packages rely on each one" RED→GREEN

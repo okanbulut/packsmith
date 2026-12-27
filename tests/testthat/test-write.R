@@ -186,3 +186,18 @@ test_that("an updated package is recognised without restarting R", {
   expect_true(all(c("sd", "median") %in% exports("stats")))
   expect_true("mean" %in% exports("base"))
 })
+
+test_that("a helper that is called but not defined is noticed", {
+  plan <- base_plan()
+  problems <- function(...) files_problems(list(flag_careless = paste(c(...), collapse = "\n")), plan)
+  body <- c(
+    "flag_careless <- function(x, method = mean) {", "  y <- lapply(x, method)",
+    "  add <- function(a) a + 1", "  stats::median(add(method(x))) %in% prepare(y)", "}"
+  )
+  expect_match(problems(body), "calls prepare\\(\\), which is not defined", all = FALSE)
+  helper <- "prepare <- function(y) unlist(y)"
+  expect_length(problems(body, helper), 0)
+  # A helper may stand in the file of another function.
+  files <- list(flag_careless = paste(body, collapse = "\n"), other = helper)
+  expect_length(files_problems(files, plan, "flag_careless"), 0)
+})

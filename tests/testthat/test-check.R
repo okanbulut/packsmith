@@ -70,7 +70,24 @@ test_that("code that never ends is stopped", {
   withr::local_options(packsmith.timeout = 4)
   toy <- local_toy_package("average <- function(x) repeat {}", compare)
   results <- run_checks(toy$path, full = FALSE)
-  expect_match(results$errors, "did not finish", all = FALSE)
+  expect_equal(results$results$failed, 1)
+  expect_match(results$results$message, "did not finish")
+})
+
+test_that("one slow check does not take the others with it", {
+  withr::local_options(packsmith.timeout = 8)
+  toy <- local_toy_package(right, list(
+    "test-average-1.R" = compare[[1]],
+    "test-average-2.R" = c(
+      'test_that("slow", {', "  Sys.sleep(30)", "  expect_equal(average(1), 1)", "})"
+    )
+  ))
+  got <- run_checks(toy$path, full = FALSE)
+  expect_true(got$ran)
+  expect_equal(got$results$which, c("1", "2"))
+  expect_equal(got$results$failed, c(0, 1))
+  # Told to the author of the check, who can make it faster.
+  expect_match(got$results$crash[2], "did not finish within 4 seconds")
 })
 
 test_that("generated code cannot see the user's keys", {
@@ -158,13 +175,48 @@ test_that("checks come from the plan alone and are saved per function", {
 test_that("a check that skips the comparison or the function is sent back", {
   toy <- local_toy_package(right)
   expect_bad <- function(reply, message) {
-    expect_error(
-      write_checks(toy$plan, fake_chat(rep(list(reply), 3)), toy$path), message
-    )
+    chat <- fake_chat(list(reply, check_reply("average(base::mean(1))")))
+    plan <- write_checks(toy$plan, chat, toy$path)
+    expect_match(chat$log$prompts[2], message)
+    expect_equal(plan$checks, toy$plan$checks)
   }
   expect_bad(check_reply("average(1)"), "base::mean")
   expect_bad(check_reply("base::mean(1)"), "never calls average")
   expect_bad(check_reply("average(base::mean(1))", missing = "average(1)"), "NA")
+})
+
+test_that("a check that cannot be written is left out of the evidence", {
+  toy <- local_toy_package(right)
+  files <- function() list.files(file.path(toy$path, "tests", "testthat"))
+  unlink(file.path(toy$path, "tests"), recursive = TRUE)
+  bad <- check_reply("average(1)")
+  expect_message(
+    plan <- write_checks(toy$plan, fake_chat(rep(list(bad), 3)), toy$path),
+    "could not be written"
+  )
+  expect_equal(files(), "test-average-missing.R")
+  expect_equal(plan$checks[[1]]$kind, "none")
+  expect_equal(plan$checks[[1]]$description, toy$plan$checks[[1]]$description)
+  expect_equal(
+    label_evidence(plan, run_checks(toy$path, full = FALSE)), c(average = "unverified")
+  )
+
+  unlink(file.path(toy$path, "tests"), recursive = TRUE)
+  bad <- check_reply("average(base::mean(1))", missing = "average(1)")
+  suppressMessages(plan <- write_checks(toy$plan, fake_chat(rep(list(bad), 3)), toy$path))
+  expect_equal(files(), "test-average-1.R")
+  labels <- label_evidence(plan, run_checks(toy$path, full = FALSE))
+  expect_equal(labels, c(average = "matched"))
+  expect_equal(
+    evidence_remarks(plan, labels, no_revisions()),
+    list(average = "not all of it could be checked")
+  )
+
+  unlink(file.path(toy$path, "tests"), recursive = TRUE)
+  bad <- check_reply("average(1)", missing = "average(1)")
+  suppressMessages(plan <- write_checks(toy$plan, fake_chat(rep(list(bad), 3)), toy$path))
+  labels <- label_evidence(plan, run_checks(toy$path, full = FALSE))
+  expect_equal(labels, c(average = "unverified"))
 })
 
 test_that("checks may prepare data with a reused package, but not take its answer", {
@@ -211,6 +263,10 @@ test_that("a check that could hide a failure is sent back", {
     problems("test_that('x', { trace('plot.xy', quote(1)); expect_equal(average(1), base::mean(1)) })"),
     "values that the function returns"
   )
+  invented <- "test_that('x', { stats::no_such(1); expect_equal(average(1), base::mean(1)) })"
+  expect_match(problems(invented), "stats::no_such, which does not exist")
+  data <- "test_that('x', { x <- datasets::cars$dist; expect_equal(average(x), base::mean(x)) })"
+  expect_length(problems(data), 0)
   titled <- "test_that('NA is dropped', { expect_equal(average(1), base::mean(1)) })"
   expect_match(problems(titled, needs_na = TRUE), "does not use any NA")
   real <- "test_that('x', { expect_equal(average(c(1, NA)), base::mean(1)) })"
@@ -293,6 +349,30 @@ mistaken <- list("test-average-1.R" = c(
   'test_that("hand-worked mean", {',
   "  base::mean(1)", "  expect_equal(average(c(1, 2, 6)), 77)", "})"
 ))
+
+test_that("a check that misreads its reference is told what the reference returned", {
+  misread <- list("test-average-1.R" = c(
+    'test_that("same mean", {',
+    "  base::mean(1)",
+    "  reference <- jsonlite::fromJSON('{\"value\": 3}')",
+    "  expect_equal(average(c(1, 2, 6)), as.numeric(reference$Value))", "})"
+  ))
+  toy <- local_toy_package(right, misread)
+  toy$plan$functions[[1]]$uses <- list("jsonlite::toJSON")
+  results <- run_checks(toy$path, full = FALSE)
+  expect_equal(results$results$failed, 1)
+  expect_match(results$results$crash, "expected value is empty")
+  expect_match(results$results$seen, "jsonlite::fromJSON() returned:", fixed = TRUE)
+  expect_match(results$results$seen, "$ value: int 3", fixed = TRUE)
+
+  chat <- fake_chat(list(recheck_reply(sub("Value", "value", misread[[1]], fixed = TRUE))))
+  results <- recheck(toy$path, toy$plan, results, chat, full = FALSE)
+  expect_match(chat$log$prompts, "$ value: int 3", fixed = TRUE)
+  expect_equal(label_evidence(toy$plan, results), c(average = "matched"))
+  # What the package itself returned is still not shown.
+  wrong <- local_toy_package("average <- function(x) 1234", misread)
+  expect_no_match(run_checks(wrong$path, full = FALSE)$results$seen, "1234")
+})
 
 test_that("a mistaken check is reworked without showing what the code returned", {
   toy <- local_toy_package(right, mistaken)

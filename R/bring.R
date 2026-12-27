@@ -101,7 +101,7 @@ pick_packages <- function(queries, chat, con) {
   found <- kb_packages(queries, con)
   if (nrow(found) == 0) return(NULL)
   text <- paste0(
-    "- ", found$name, " (used by ", found$users, " packages): ", found$title, ". ",
+    "- ", found$name, " (", used_by(found$users), "): ", found$title, ". ",
     substr(ifelse(is.na(found$description), "", found$description), 1, 160),
     collapse = "\n"
   )

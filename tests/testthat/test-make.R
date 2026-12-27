@@ -154,6 +154,19 @@ test_that("a package that cannot be installed leads to another plan", {
   expect_equal(my_packages()$evidence, "average: matched")
 })
 
+test_that("a check that cannot be written does not stop the build", {
+  local_home()
+  bad <- average_checks()
+  bad$checks[[1]]$code <- "test_that('mean', { expect_equal(average(1), 1) })"
+  chat <- fake_chat(c(
+    list(look_reply("mean"), average_plan(), average_code()), rep(list(bad), 3)
+  ))
+  path <- quietly(make_package("Average scores", chat = chat, ask = FALSE))
+  expect_equal(my_packages()$evidence, "average: unverified")
+  # The plan that is kept with the package says so too.
+  expect_equal(saved_plan(path)$checks[[1]]$kind, "none")
+})
+
 test_that("risky code is shown, and runs only if accepted", {
   local_home()
   touched <- plain_path(withr::local_tempfile())

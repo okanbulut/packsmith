@@ -115,7 +115,7 @@ ask_ai <- function(chat, ask, type) {
 # `read` turns the reply into the value wanted, and `problems_in` lists what is
 # wrong with it, in words the AI can act on.
 ask_until_usable <- function(chat, ask, type, read, problems_in, failure,
-                             hint = character(), tries = 3) {
+                             hint = character(), tries = 3, partly = NULL) {
   first <- ask
   for (attempt in seq_len(tries)) {
     if (attempt == 3) {
@@ -130,5 +130,6 @@ ask_until_usable <- function(chat, ask, type, read, problems_in, failure,
       "\nGive the complete reply again with these problems fixed."
     )
   }
+  if (!is.null(partly)) return(partly())
   abort_with(failure, problems, hint)
 }

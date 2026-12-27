@@ -82,7 +82,7 @@ make_package <- function(description, chat = NULL, ask = interactive()) {
   cli::cli_inform(c(">" = "Writing the code"))
   path <- write_package(plan, coder, draft_dir())
   cli::cli_inform(c(">" = "Writing checks for the numbers, without looking at the code"))
-  write_checks(plan, chat, path)
+  plan <- write_checks(plan, chat, path)
   done <- finish_build(plan, chat, coder, path, approver(ask))
   report(plan, done, started, path)
   invisible(path)
@@ -124,7 +124,8 @@ finish_build <- function(plan, chat, coder, path, approve, corrected = no_revisi
   corrected <- rbind(corrected, results$revised)
   remarks <- evidence_remarks(plan, evidence, corrected)
   write_marker(
-    path, status = "draft", evidence = as.list(evidence), remarks = remarks,
+    path, plan = plan_as_text(plan), status = "draft",
+    evidence = as.list(evidence), remarks = remarks,
     errors = as.list(results$errors), corrected_checks = corrected,
     repairs = results$repairs %||% 0
   )

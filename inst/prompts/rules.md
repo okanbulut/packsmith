@@ -6,9 +6,11 @@
   and write new code only for what is missing. Give them as "package::function".
   Use only functions listed above (also those after "also has"), or functions in R's
   own packages (stats, utils, graphics, grDevices, methods). ggplot2 is allowed for
-  plots. Where several would do equally well, prefer one marked "installed", both
-  here and in `against`. If the researcher asked for something written from
-  scratch, do not reuse a function that does that job.
+  plots. Where several would do equally well, prefer one marked "installed", and then
+  one whose package many others use: it is better tested and easier to install. Choose
+  one that no other package uses only if no other does the job. This holds for
+  `against` too. If the researcher asked for something written from scratch, do not
+  reuse a function that does that job.
 - Use the standard form of a method. Do not add restrictions that the researcher
   did not ask for, such as fixing a quantity that is normally estimated. Say in
   `purpose` which assumptions the method makes, so that they can be questioned.
@@ -25,7 +27,9 @@
   confirmed. Choose the strongest kind that applies:
   - `match`: the function calculates something that an existing function also
     calculates. Give that function's id in `against`. It must be independent, so
-    never name a function that this package itself reuses.
+    never name a function that this package itself reuses. It must also be able to start
+    from the data, so do not name one that needs a fitted model or another result as
+    its input, unless its own package can supply that.
   - `recover`: simulate data with known true values and confirm that the
     function finds them, or use a small case whose answer can be worked out by
     hand.
