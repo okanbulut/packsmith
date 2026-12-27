@@ -1,0 +1,58 @@
+# Rebuilds the website and puts it online when something it shows has changed.
+# Based on https://github.com/r-lib/actions/blob/v2/examples/pkgdown.yaml
+# To run it by hand: Actions > website > Run workflow.
+name: website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "R/**"
+      - "man/**"
+      - "vignettes/**"
+      - "pkgdown/**"
+      - "inst/extdata/methods.csv"
+      - "_pkgdown.yml"
+      - "DESCRIPTION"
+      - "NAMESPACE"
+      - "LICENSE"
+      - "README.md"
+      - ".github/workflows/website.yaml"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: website
+    permissions:
+      contents: write
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::pkgdown, local::.
+          needs: website
+
+      # The folder docs/ holds planning notes, so the site is built in site/.
+      - name: Build the website
+        run: pkgdown::build_site_github_pages(dest_dir = "site", install = FALSE, new_process = FALSE)
+        shell: Rscript {0}
+
+      - name: Put it online
+        uses: JamesIves/github-pages-deploy-action@d92aa235d04922e8f08b40ce78cc5442fcfbfa2f # v4.8.0
+        with:
+          branch: gh-pages
+          folder: site
