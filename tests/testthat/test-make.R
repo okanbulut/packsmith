@@ -167,7 +167,7 @@ test_that("missing packages are installed only after a yes", {
 
 test_that("risky code is shown, and runs only if accepted", {
   local_home()
-  touched <- withr::local_tempfile()
+  touched <- plain_path(withr::local_tempfile())
   body <- sprintf("{ file.create('%s'); unlink('no-such-file'); sum(x, na.rm = TRUE) / sum(!is.na(x)) }", touched)
   replies <- function() list(
     look_reply("mean"), average_plan(), average_code(body), average_checks()
@@ -237,7 +237,7 @@ test_that("a yes covers only the code that was shown", {
   shown <- utils::capture.output(first <- approve(scan_code(file)))
   expect_true(first)
   expect_match(paste(shown, collapse = " "), "unlink('scratch')", fixed = TRUE)
-  expect_match(paste(shown, collapse = " "), dirname(file), fixed = TRUE)
+  expect_match(paste(shown, collapse = " "), dirname(plain_path(file)), fixed = TRUE)
   expect_true(approve(scan_code(file)))
   expect_length(asked$questions, 1)
 

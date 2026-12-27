@@ -30,8 +30,5 @@ test_that("opening a knowledge base that is not there explains what to do", {
 
 test_that("the default location follows R's user directory", {
   dir <- local_packsmith_dir()
-  expect_true(startsWith(
-    normalizePath(kb_path(), mustWork = FALSE),
-    normalizePath(dir)
-  ))
+  expect_true(startsWith(kb_path(), dir))
 })

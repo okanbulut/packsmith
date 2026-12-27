@@ -97,7 +97,7 @@ test_that("saved settings reach generated code without keys and passwords", {
 })
 
 test_that("risky code in an example does not run unless it is approved", {
-  target <- withr::local_tempfile(lines = "keep me")
+  target <- plain_path(withr::local_tempfile(lines = "keep me"))
   toy <- local_toy_package(right)
   file <- file.path(toy$path, "R", "average.R")
   writeLines(c("#' Average", "#' @param x Scores.", "#' @return One number.",
@@ -107,7 +107,7 @@ test_that("risky code in an example does not run unless it is approved", {
 })
 
 test_that("risky code does not run unless it is approved", {
-  touched <- withr::local_tempfile()
+  touched <- plain_path(withr::local_tempfile())
   code <- sprintf(
     "file.create('%s'); unlink('nothing')\naverage <- function(x) 1", touched
   )

@@ -1,6 +1,12 @@
+# The full path with forward slashes, so that it can be compared, and written into
+# code, on every system.
+plain_path <- function(path) {
+  file.path(normalizePath(dirname(path), "/"), basename(path))
+}
+
 # Send everything packsmith stores to a temporary folder for one test.
 local_packsmith_dir <- function(env = parent.frame()) {
-  dir <- withr::local_tempdir(.local_envir = env)
+  dir <- plain_path(withr::local_tempdir(.local_envir = env))
   withr::local_envvar(R_USER_DATA_DIR = dir, .local_envir = env)
   dir
 }
