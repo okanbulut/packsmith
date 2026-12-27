@@ -80,6 +80,10 @@ describe_functions <- function(ids, con) {
   )
 }
 
+# Packages that could not be installed. They are left out of plans until R restarts.
+session <- new.env(parent = emptyenv())
+session$broken <- character()
+
 # TRUE if "package::function" can be called: an installed package exports it, or
 # the knowledge base knows it. An installed package has the last word, because the
 # knowledge base is made from help pages, which some functions have that only their
@@ -89,6 +93,7 @@ function_exists <- function(ids, con) {
   part <- split_ids(ids)
   here <- !is.na(part$name) & is_installed(part$package)
   known[here] <- is_offered(ids[here])
+  known[!here & part$package %in% session$broken] <- FALSE
   known
 }
 
@@ -267,7 +272,8 @@ find_functions <- function(request, topic, chat, con, also = character()) {
   queries <- c(topic, unlist(look$queries))
   picked <- pick_packages(queries, chat, con) %||% look$suggested
   suggested <- setdiff(real_packages(names_of(picked), con), named)
-  shown <- c(named, utils::head(suggested, 3))
+  named <- setdiff(named, session$broken)
+  shown <- c(named, utils::head(setdiff(suggested, session$broken), 3))
   ready <- kb_learn(unique(c(shown, setdiff(also, base_packages()))), con)
   named <- intersect(named, ready)
 

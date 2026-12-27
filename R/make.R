@@ -89,11 +89,14 @@ make_package <- function(description, chat = NULL, ask = interactive()) {
 }
 
 # Install what the plan needs, and see what the reused functions really return.
-# NULL if a package turns out not to offer a planned function.
+# NULL if a package cannot be installed, or does not offer a planned function.
 get_ready <- function(plan, ask) {
   get_missing(check_installed(plan), ask)
   if (length(still <- check_installed(plan))) {
-    cli::cli_abort("{.pkg {still}} could not be installed, so nothing was built.")
+    session$broken <- union(session$broken, still)
+    cli::cli_inform(c("!" = "{.pkg {still}} could not be installed, so packsmith plans
+                             again without {?it/them}."))
+    return(NULL)
   }
   if (length(gone <- not_offered(plan))) {
     cli::cli_inform(c("!" = "{.code {paste0(gone, '()')}} cannot be used after all, so

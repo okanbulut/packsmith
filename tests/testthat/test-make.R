@@ -129,6 +129,31 @@ test_that("a function that a new package does not offer leads to another plan", 
   expect_length(asked$questions, 3)
 })
 
+test_that("a package that cannot be installed leads to another plan", {
+  local_home()
+  con <- kb_open()
+  packages <- package_row("hardToInstall")
+  packages$depends <- list(character())
+  kb_fill(con, packages, function_row("hardToInstall::m", "Mean of scores", "", "|m|"))
+  DBI::dbDisconnect(con)
+  local_mocked_bindings(install_from_cran = function(packages) NULL)
+  withr::defer(session$broken <- character())
+  hard <- average_plan(checks = list(one_check("average", "hardToInstall::m")))
+  chat <- fake_chat(c(
+    list(look_reply("mean"), hard, look_reply("mean", named = list("hardToInstall"))),
+    list(average_plan(), average_code(), average_checks())
+  ))
+  local_answers("yes", "yes", "yes")
+  said <- testthat::capture_messages(utils::capture.output(
+    make_package("Average scores", chat = chat, ask = TRUE)
+  ))
+  expect_match(paste(said, collapse = ""), "hardToInstall could not be installed", fixed = TRUE)
+  # Not offered again, not even if the request names it.
+  expect_match(chat$log$prompts[2], "hardToInstall::m", fixed = TRUE)
+  expect_no_match(chat$log$prompts[4], "hardToInstall", fixed = TRUE)
+  expect_equal(my_packages()$evidence, "average: matched")
+})
+
 test_that("risky code is shown, and runs only if accepted", {
   local_home()
   touched <- plain_path(withr::local_tempfile())
