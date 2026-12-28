@@ -28,7 +28,7 @@ Rules:
 - `cannot`: only if the package gives none of the quantities, if the condition after
   "Only if" is not met, or if the plan treats such data in another way on purpose. Never
   use it because the numbers might differ, or because you are unsure.
-- Use only the package and R's own packages. Call everything outside base R as
-  `package::function()`. Use `set.seed(1)` first if the package uses random numbers. Do
+- Use only the package and R's own packages. Call the package's own functions by their
+  plain names, without `package::`, and others outside base R as `stats::cor()`. Use `set.seed(1)` first if the package uses random numbers. Do
   not use `try()` or `tryCatch()`.
 - Give one entry for every case.

@@ -48,7 +48,7 @@ list(
       name = "A general factor and three groups of items",
       given = c(
         x = "scores, with people in rows and items in columns",
-        group = "the group of each item, 1 to 3"
+        group = "the group of each item: A, B or C"
       ),
       asks = c(
         hierarchical = "omega hierarchical: the general factor alone",
@@ -59,9 +59,9 @@ list(
         # Group factors load 0.9, 0.8 and 0.7 on the general factor.
         set.seed(3)
         on_group <- rep(c(0.8, 0.7, 0.6), 3)
-        group <- rep(1:3, each = 3)
-        general <- on_group * c(0.9, 0.8, 0.7)[group]
-        specific <- on_group * sqrt(1 - c(0.9, 0.8, 0.7)^2)[group]
+        group <- rep(c("A", "B", "C"), each = 3)
+        general <- on_group * rep(c(0.9, 0.8, 0.7), each = 3)
+        specific <- on_group * sqrt(1 - rep(c(0.9, 0.8, 0.7), each = 3)^2)
         covariance <- outer(general, general) + outer(specific, specific) * outer(group, group, "==")
         diag(covariance) <- 1
         z <- scale(matrix(rnorm(500 * 9), 500), scale = FALSE)

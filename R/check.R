@@ -850,7 +850,7 @@ rework_known <- function(dir, plan, failed, chat) {
   for (new in reply$files) {
     i <- match(new$file, files)
     if (is.na(i)) next
-    corrected <- strip_fences(new$code)
+    corrected <- known_lines(new$code, plan)
     # It must still give the same quantities, unless one of them was not there.
     file <- file.path(dir, files[i])
     returns <- known_returns(file)

@@ -153,6 +153,12 @@ known_type <- function() {
   )))
 }
 
+# The lines run inside the package, so its own functions need no `toypkg::` in front.
+known_lines <- function(code, plan) {
+  own <- paste0("(?<![[:alnum:]._])", gsub(".", "\\.", plan$name, fixed = TRUE), ":::?")
+  gsub(own, "", strip_fences(code), perl = TRUE)
+}
+
 # Everything wrong with the lines for one case, in words the AI can act on.
 known_problems <- function(label, code, returns, case, plan) {
   parsed <- tryCatch(parse(text = code), error = identity)
@@ -232,7 +238,7 @@ write_known <- function(plan, chat, path) {
           reasons[[as.character(i)]] <<- entry$cannot
           return(NULL)
         }
-        code <- strip_fences(entry$code)
+        code <- known_lines(entry$code, plan)
         returns <- as.character(unlist(entry$returns))
         problems <- known_problems(label, code, returns, cases[[i]], plan)
         if (length(problems) == 0) usable[[as.character(i)]] <<- known_test(cases[[i]], code, returns)
@@ -266,7 +272,8 @@ known_remarks <- function(results) {
     right <- sum(x$failed[!slow] == 0)
     paste(c(
       if (all > 0) {
-        if (right == all) paste0("right on ", if (all > 1) "all ", count(all))
+        if (right == all && all == 2) "right on both test cases with known answers"
+        else if (right == all) paste0("right on ", if (all > 1) "all ", count(all))
         else if (all == 1) paste("wrong on", count(all))
         else paste("right on only", right, "of", count(all))
       },

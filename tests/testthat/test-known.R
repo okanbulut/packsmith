@@ -300,3 +300,16 @@ test_that("a case that nobody can write code for is left out, and the build goes
   expect_match(chat$log$prompts[2], "never calls a function of the package")
   expect_length(list.files(file.path(toy$path, "tests", "testthat"), "known"), 0)
 })
+
+test_that("the package's own functions may be called with its name in front", {
+  local_toy_cases(toy_case())
+  toy <- local_toy_package(average())
+  toy$plan$methods <- "toy_mean"
+  chat <- fake_chat(list(known_reply("list(mean = toypkg::average(x))")))
+  quietly(write_known(toy$plan, chat, toy$path))
+  expect_length(chat$log$prompts, 1)
+  results <- run_checks(toy$path, full = FALSE)$results
+  expect_equal(results$fun, "average")
+  expect_equal(results$passed, 1)
+  expect_false(results$blind)
+})

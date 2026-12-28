@@ -23,6 +23,12 @@ assignInNamespace("read_answer", function(question) {
   asked <<- c(asked, question)
   "Whatever is most common."
 }, "packsmith")
+judge <- known_problems
+assignInNamespace("known_problems", function(label, code, ...) {
+  problems <- judge(label, code, ...)
+  if (length(problems)) cat("REFUSED", label, "\n", code, "\n", paste("-", problems, collapse = "\n"), "\n")
+  problems
+}, "packsmith")
 install <- install_from_cran
 waited <- 0
 assignInNamespace("install_from_cran", function(packages) {
