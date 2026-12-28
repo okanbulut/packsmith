@@ -76,14 +76,23 @@ trust. packsmith gives each function a [label](checks.html), such as `matched` o
 once for each request. Please do so too if you got stuck or gave up: those reports
 help the most.
 
-The form needs a free GitHub account, and what you write there is public. If you do not
-have one, send the same information to the person who invited you.
+The form needs a free GitHub account, and what you write there is public. You can also
+email Okan Bulut at [bulut@ualberta.ca](mailto:bulut@ualberta.ca?subject=packsmith%20test).
+Please include:
+
+- your request, word for word;
+- everything packsmith printed, from the request to the end;
+- whether the numbers were right, and how you checked them;
+- whether you would use the package, and what was confusing or missing;
+- your computer (Windows, Mac or Linux) and the AI model.
 
 ## Good to know
 
 - **What leaves your computer:** your request, the plan, the code and its test results
   go to the AI provider you chose. packsmith never asks for your data, so leave it out
-  of your request. We see only what you write in the form.
+  of your request. We see only what you send us.
+- **What we do with it:** your request may become one of packsmith's public test
+  requests, without your name. If you email us and do not want that, just say so.
 - **The code runs on your computer.** packsmith asks before it runs code that deletes
   or writes files, uses the internet or runs system commands. Say `no` if you are not
   sure. This is [not a complete protection](https://github.com/okanbulut/packsmith#safety), so do not test on a
