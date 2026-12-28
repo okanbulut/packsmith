@@ -104,11 +104,18 @@ install_package <- function(path, lib) {
 
 # "test-flag_careless-2.R" is check 2 of the plan, for flag_careless().
 # "test-flag_careless-missing.R" is its missing-data test.
-check_file <- function(fun, which) sprintf("test-%s-%s.R", fun, which)
+# "test-known-rasch_model-1.R" is a case with a known answer, for any functions.
+check_file <- function(fun, which) {
+  ifelse(is_known(which), sprintf("test-%s.R", which), sprintf("test-%s-%s.R", fun, which))
+}
 
 check_parts <- function(files) {
   part <- regmatches(files, regexec("^test-(.*)-(missing|[0-9]+)\\.R$", files))
-  data.frame(fun = vapply(part, `[`, "", 2), which = vapply(part, `[`, "", 3))
+  out <- data.frame(fun = vapply(part, `[`, "", 2), which = vapply(part, `[`, "", 3))
+  known <- startsWith(files, "test-known-")
+  out$which[known] <- sub("^test-(.*)\\.R$", "\\1", files[known])
+  out$fun[known] <- NA
+  out
 }
 
 no_results <- function() {
@@ -135,7 +142,7 @@ watch_check <- function(file, path, name, fun, lib) {
   }
   in_check <- existing(readLines(file, encoding = "UTF-8"))
   in_code <- existing(unlist(read_code(path)))
-  own <- data.frame(package = name, name = fun, internal = FALSE)
+  own <- data.frame(package = rep(name, length(fun)), name = fun, internal = rep(FALSE, length(fun)))
   noted <- tryCatch(run_child(function(file, name, watched, overview) {
     noted <- character()
     form <- function(x, indent = "") {
@@ -277,6 +284,12 @@ run_check_files <- function(path, name, lib) {
   done <- tempfile("checked")
   dir.create(done)
   on.exit(unlink(done, recursive = TRUE))
+  # A case with a known answer counts for all planned functions that it calls.
+  planned <- names(read_code(path))
+  functions_in <- function(file) {
+    about <- check_parts(file)
+    if (is_known(about$which)) known_functions(known_code(file.path(dir, file)), planned) else about$fun
+  }
   # Each file's result is saved at once, so that it survives if a later one hangs.
   run_files <- function(files, limit) {
     run_child(function(dir, files, name, done) {
@@ -314,11 +327,15 @@ run_check_files <- function(path, name, lib) {
     # Together they took too long. Run the rest one by one, to see which is slow.
     limit <- time_limit() / 2
     for (file in setdiff(files, list.files(done))) {
+      # Being slow is no wrong answer, so a case with a known answer is skipped then.
+      known <- is_known(check_parts(file)$which)
       tryCatch(run_files(file, limit), callr_timeout_error = function(e) {
         saveRDS(list(list(
-          name = "this check", type = "expectation_error", own = TRUE,
+          name = "this check", own = TRUE,
+          type = if (known) "expectation_skip" else "expectation_error",
           message = sprintf(
-            "It did not finish within %s seconds. Use less data or fewer repetitions.", limit
+            "It did not finish within %s seconds. Use %sfewer repetitions.", limit,
+            if (known) "" else "less data or "
           )
         )), file.path(done, file))
       })
@@ -342,22 +359,27 @@ run_check_files <- function(path, name, lib) {
     disagreed <- any(unlist(lapply(mine, function(test) {
       test$type == "expectation_failure" & !test$own
     })))
-    about <- check_parts(file)
+    which <- check_parts(file)$which
+    fun <- functions_in(file)
     passed <- sum(type == "expectation_success")
     failed <- sum(type %in% bad)
     skipped <- sum(type == "expectation_skip")
     here <- file.path(dir, file)
-    blind <- passed > 0 && failed == 0 && skipped == 0 && about$which != "missing" &&
-      is_blind(here, name, about$fun, lib)
+    blind <- FALSE
+    if (passed > 0 && failed == 0 && skipped == 0 && which != "missing") {
+      unseen <- vapply(fun, function(f) is_blind(here, name, f, lib), NA)
+      blind <- all(unseen)
+      if (!blind) fun <- fun[!unseen]
+    }
     if (blind) {
       crash <- sprintf(
-        "It would also pass if the numbers that %s() returns were wrong. Test those numbers themselves.",
-        about$fun
+        "It would also pass if the numbers that %s returns were wrong. Test those numbers themselves.",
+        paste0(fun, "()", collapse = " or ")
       )
     }
-    watched <- if (failed || blind) watch_check(here, path, name, about$fun, lib)
+    watched <- if (failed || blind) watch_check(here, path, name, fun, lib)
     data.frame(
-      about, passed = passed, failed = failed, skipped = skipped,
+      fun = fun, which = which, passed = passed, failed = failed, skipped = skipped,
       message = paste(messages, collapse = "\n"), crash = paste(crash, collapse = "\n"),
       disagreed = disagreed, blind = blind, seen = watched$seen %||% "",
       reused = watched$reused %||% ""
@@ -439,7 +461,9 @@ label_evidence <- function(plan, results) {
     if (!results$ran || any(mine$failed > 0)) return("failed")
     good <- mine$which[mine$passed > 0 & mine$skipped == 0 & !mine$blind]
     planned <- which(fun_of == fun & kinds != "none")
-    if (length(planned) == 0 || !all(as.character(planned) %in% good)) "unverified"
+    if (length(planned) == 0 || !all(as.character(planned) %in% good)) {
+      if (any(is_known(good))) "recovered" else "unverified"
+    }
     else if ("match" %in% kinds[planned]) "matched"
     else "recovered"
   }
@@ -454,14 +478,16 @@ unconfirmed <- function(plan, fun) {
 }
 
 # What a reader should know besides the label.
-evidence_remarks <- function(plan, labels, corrected) {
-  labels <- labels[labels %in% c("matched", "recovered")]
+evidence_remarks <- function(plan, labels, corrected, results) {
+  known <- known_remarks(results)
+  mended <- check_parts(corrected$file)
+  mended <- c(mended$fun, results$results$fun[results$results$which %in% mended$which[is_known(mended$which)]])
   remarks <- lapply(stats::setNames(names(labels), names(labels)), function(fun) {
+    good <- labels[[fun]] %in% c("matched", "recovered")
     paste(c(
-      if (fun %in% check_parts(corrected$file)$fun) {
-        "a check was corrected"
-      },
-      if (length(unconfirmed(plan, fun))) "not all of it could be checked"
+      if (fun %in% names(known)) known[[fun]],
+      if (good && fun %in% mended) "a check was corrected",
+      if (good && length(unconfirmed(plan, fun))) "not all of it could be checked"
     ), collapse = "; ")
   })
   Filter(nzchar, remarks)
@@ -612,12 +638,12 @@ write_checks <- function(plan, chat, path, only = names_of(plan$functions)) {
       ": ", check$description
     )
   }, "")
-  ask <- prompt(
+  ask <- with_definitions(prompt(
     "checks.md", plan = plan_as_text(plan),
     checks = if (length(wanted)) paste(numbered, collapse = "\n") else "(none)",
     functions = paste0(functions, "()", collapse = ", "),
     help = help_as_text(plan, planned_comparisons(part_of_plan(plan, only)))
-  )
+  ), plan$methods)
 
   code_for <- function(entries, field, value) {
     hit <- Filter(function(x) {
@@ -765,7 +791,7 @@ is_looser <- function(new, old) {
 # corrected but not bent to fit. Every correction is recorded in `revised`, and the
 # checks that may not be corrected again in `spent`.
 recheck <- function(path, plan, results, chat, approve = refuse_risky, full = TRUE,
-                    again = which(results$results$failed > 0 | results$results$blind)) {
+                    again = which(results$results$failed > 0 | nzchar(results$results$crash))) {
   for (round in 1:3) {
     if (length(again) == 0) break
     before <- nrow(results$revised)
@@ -790,6 +816,59 @@ is_spent <- function(results) {
 recheck_once <- function(path, plan, results, rows, chat, approve, full) {
   failed <- results$results[rows, ]
   dir <- file.path(path, "tests", "testthat")
+  known <- is_known(failed$which)
+  revised <- rbind(
+    if (any(!known)) rework_checks(dir, plan, failed[!known, ], chat),
+    if (any(known)) rework_known(dir, plan, failed[known, ], chat)
+  )
+  if (nrow(revised) == 0) return(results)
+  revised <- rbind(results$revised, revised)
+  results <- run_checks(path, approve, full)
+  results$revised <- revised
+  results
+}
+
+# The lines written for a case with a known answer. Their author learns no numbers.
+rework_known <- function(dir, plan, failed, chat) {
+  failed <- failed[!duplicated(failed$which), ]
+  cases <- lapply(failed$which, known_case)
+  files <- check_file(failed$fun, failed$which)
+  code <- vapply(file.path(dir, files), known_code, "")
+  reply <- ask_ai(
+    fresh_chat(chat),
+    prompt("recheck-known.md", plan = plan_as_text(plan), cases = paste0(
+      "### ", files, "\n\n", vapply(cases, describe_case, ""), "\n\nThe code:\n\n", code,
+      ifelse(nzchar(failed$crash), paste0("\n\nThis code has an error of its own: ", failed$crash), ""),
+      # Without a comparison, the message says nothing about the answer.
+      ifelse(!failed$disagreed & !nzchar(failed$crash), paste0("\n\nThe package stopped: ", failed$message), ""),
+      ifelse(nzchar(failed$seen), paste0("\n\nWhen it ran, ", failed$seen), ""),
+      collapse = "\n\n"
+    )),
+    recheck_type()
+  )
+  revised <- no_revisions()
+  for (new in reply$files) {
+    i <- match(new$file, files)
+    if (is.na(i)) next
+    corrected <- strip_fences(new$code)
+    # It must still give the same quantities, unless one of them was not there.
+    file <- file.path(dir, files[i])
+    returns <- known_returns(file)
+    given <- last_names(corrected)
+    if (!failed$disagreed[i] && nzchar(failed$crash[i]) && any(returns %in% given)) {
+      returns <- intersect(returns, given)
+    }
+    if (length(given) && !all(returns %in% given)) next
+    if (length(known_problems(files[i], corrected, returns, cases[[i]], plan))) next
+    writeLines(known_test(cases[[i]], corrected, returns), file, useBytes = TRUE)
+    revised <- rbind(revised, data.frame(
+      file = files[i], mistake = new$mistake, before = code[[i]], after = corrected
+    ))
+  }
+  revised
+}
+
+rework_checks <- function(dir, plan, failed, chat) {
   files <- check_file(failed$fun, failed$which)
   code <- vapply(files, function(file) {
     paste(readLines(file.path(dir, file), encoding = "UTF-8"), collapse = "\n")
@@ -831,11 +910,7 @@ recheck_once <- function(path, plan, results, rows, chat, approve, full) {
       file = new$file, mistake = new$mistake, before = code[[i]], after = corrected
     ))
   }
-  if (nrow(revised) == 0) return(results)
-  revised <- rbind(results$revised, revised)
-  results <- run_checks(path, approve, full)
-  results$revised <- revised
-  results
+  revised
 }
 
 # Compares two outcomes: not running is worst, then errors, failures, warnings.
@@ -849,6 +924,12 @@ is_worse <- function(a, b) {
 
 problems_as_text <- function(results) {
   failed <- results$results[results$results$failed > 0, ]
+  # A case with a known answer may stand for several functions.
+  failed <- lapply(split(failed, factor(check_file(failed$fun, failed$which), unique(check_file(failed$fun, failed$which)))), function(x) {
+    x$fun[1] <- paste0(x$fun, collapse = "(), ")
+    x[1, ]
+  })
+  failed <- if (length(failed)) do.call(rbind, failed) else results$results[0, ]
   clip <- function(x) substr(x, 1, 3000)
   paste(c(
     if (length(results$errors)) paste0("Error: ", clip(results$errors)),

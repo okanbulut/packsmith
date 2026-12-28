@@ -43,6 +43,12 @@ install_from_cran <- function(packages) {
 #' beside the label. Labels describe tests on small examples. They are not a
 #' substitute for your own judgement about the method.
 #'
+#' For ten common methods, such as coefficient alpha, Mantel-Haenszel DIF and the
+#' Rasch model, packsmith brings its own definitions and test cases with known
+#' answers. The definitions guide the plan unless you ask for something else. If the
+#' finished package gets one of the answers wrong, its label is `failed`. To build
+#' without them, set `options(packsmith.cases = FALSE)`.
+#'
 #' Code that deletes or writes files, runs system commands or uses the internet is
 #' shown to you before it runs. Generated code runs in a separate R process with a time
 #' limit and without your keys. This limits accidents, but it is not a security
@@ -98,6 +104,7 @@ make_package <- function(description, chat = NULL, ask = interactive()) {
   plan <- without_unused(plan, read_code(path))
   cli::cli_inform(c(">" = "Writing checks for the numbers, without looking at the code"))
   plan <- write_checks(plan, chat, path)
+  write_known(plan, chat, path)
   done <- finish_build(plan, chat, coder, path, approver(ask))
   report(plan, done, started, path)
   invisible(path)
@@ -153,7 +160,7 @@ get_ready <- function(plan, ask) {
 finish_build <- function(plan, chat, coder, path, approve, corrected = no_revisions()) {
   cli::cli_inform(c(">" = "Building and checking"))
   results <- run_checks(path, approve)
-  if (any(results$results$failed > 0 | results$results$blind)) {
+  if (any(results$results$failed > 0 | nzchar(results$results$crash))) {
     cli::cli_inform(c(">" = "Reworking a check that failed"))
     results <- recheck(path, plan, results, chat, approve)
   }
@@ -162,13 +169,14 @@ finish_build <- function(plan, chat, coder, path, approve, corrected = no_revisi
     results <- repair_package(path, plan, results, coder, approve = approve, checker = chat)
   }
   # A check that would not notice wrong numbers does not count.
-  for (number in results$results$which[results$results$blind]) {
+  blind <- results$results$which[results$results$blind]
+  for (number in blind[!is_known(blind)]) {
     plan$checks[[as.integer(number)]]$kind <- "none"
   }
 
   evidence <- label_evidence(plan, results)
   corrected <- rbind(corrected, results$revised)
-  remarks <- evidence_remarks(plan, evidence, corrected)
+  remarks <- evidence_remarks(plan, evidence, corrected, results)
   write_marker(
     path, plan = plan_as_text(plan), status = "draft",
     evidence = as.list(evidence), remarks = remarks,

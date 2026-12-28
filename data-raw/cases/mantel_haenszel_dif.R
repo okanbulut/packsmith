@@ -5,6 +5,15 @@ list(
   cases = list(
     list(
       name = "Three items, by hand",
+      given = c(
+        x = "answers, with people in rows and items in columns, 1 for right and 0 for wrong",
+        group = "the group of each person: reference or focal"
+      ),
+      asks = c(
+        odds_ratio = "Mantel-Haenszel common odds ratio of the item named studied, above 1 if the item is easier for the reference group",
+        delta = "ETS delta of that item, negative if it is harder for the focal group",
+        chi_squared = "Mantel-Haenszel chi-squared of that item, with the continuity correction"
+      ),
       data = quote({
         # Each row is a pattern of answers, with the number of people in each group.
         patterns <- rbind(c(0, 0, 0), c(1, 0, 0), c(0, 1, 0), c(0, 0, 1),
@@ -15,7 +24,7 @@ list(
         colnames(x) <- c("a", "b", "studied")
         group <- rep(c("reference", "focal"), c(100, 100))
       }),
-      truth = c(odds_ratio = 2.8, delta = -2.35 * log(2.8), chi_squared_corrected = 6.4414),
+      truth = list(odds_ratio = 2.8, delta = -2.35 * log(2.8), chi_squared = 6.4414),
       within = 0.001,
       working = "Only scores 1 and 2 count. Score 1: reference 10 right and 20 wrong, focal 5 and 25. Score 2: 30 and 10 against 20 and 20. (10 * 25 / 60 + 30 * 20 / 80) / (20 * 5 / 60 + 10 * 20 / 80) = 11.667 / 4.167 = 2.8. Expected right answers of the reference group: 7.5 and 25, variances 2.8602 and 4.7468. (|40 - 32.5| - 0.5)^2 / 7.6070 = 6.4414. Without the correction of 0.5 it would be 7.3945.",
       right = list(
@@ -56,6 +65,13 @@ list(
     ),
     list(
       name = "Groups of different ability, one item with DIF",
+      given = c(
+        x = "answers, with people in rows and items in columns, 1 for right and 0 for wrong",
+        group = "the group of each person: reference or focal"
+      ),
+      asks = c(
+        odds_ratio = "Mantel-Haenszel common odds ratio of items i1 and i10, above 1 if the item is easier for the reference group"
+      ),
       data = quote({
         # Rasch model. The focal group is less able, and item 1 is 0.8 harder for it.
         set.seed(5)
@@ -69,7 +85,7 @@ list(
         })
         colnames(x) <- paste0("i", 1:20)
       }),
-      truth = c(odds_ratio_of_the_item_with_DIF = 2.562, odds_ratio_of_an_item_without_DIF = 1.023),
+      truth = list(odds_ratio = c(2.562, 1.023)),
       within = 0.01,
       working = "No calculation by hand: R itself and difR agree. The true odds ratios are exp(0.8) = 2.23 for i1 and 1 for i10, within sampling error.",
       right = list(

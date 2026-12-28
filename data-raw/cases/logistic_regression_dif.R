@@ -5,6 +5,16 @@ list(
   cases = list(
     list(
       name = "Uniform DIF in item 1, non-uniform in item 2, none in item 3",
+      given = c(
+        x = "answers, with people in rows and items in columns, 1 for right and 0 for wrong",
+        group = "the group of each person: reference or focal"
+      ),
+      asks = c(
+        uniform = "likelihood ratio chi-squared for uniform DIF in items i1, i2 and i3: adding the group to the total score",
+        nonuniform = "likelihood ratio chi-squared for non-uniform DIF in these items: adding the product of total score and group to both",
+        r2_change = "change in Nagelkerke's R squared for these items, for both kinds of DIF together",
+        size = "size of DIF for these items by the limits of Jodoin and Gierl: 1 for negligible (A), 2 for moderate (B), 3 for large (C)"
+      ),
       data = quote({
         set.seed(6)
         n <- 600
@@ -18,11 +28,11 @@ list(
         })
         colnames(x) <- paste0("i", 1:12)
       }),
-      truth = c(
+      truth = list(
         uniform = c(76.4705, 0.2164, 0.6842), nonuniform = c(0.0237, 28.8844, 1.5395),
-        r2_change = c(0.0612, 0.0243, 0.0018), size_with_1_for_A_and_2_for_B = c(2, 1, 1)
+        r2_change = c(0.0612, 0.0243, 0.0018), size = c(2, 1, 1)
       ),
-      within = rep(c(0.02, 0.02, 0.001, 0.5), each = 3),
+      within = c(uniform = 0.02, nonuniform = 0.02, r2_change = 0.001, size = 0.5),
       working = "No calculation by hand: R itself, a maximum likelihood search written for this and difR agree to four digits. Large values are expected for the uniform test of i1 and the non-uniform test of i2 only.",
       right = list(
         "stats::glm" = function(d) {
@@ -75,6 +85,14 @@ list(
     ),
     list(
       name = "A large difference",
+      given = c(
+        x = "answers, with people in rows and items in columns, 1 for right and 0 for wrong",
+        group = "the group of each person: reference or focal"
+      ),
+      asks = c(
+        r2_change = "change in Nagelkerke's R squared for item i1, for both kinds of DIF together",
+        size = "size of DIF for i1 by the limits of Jodoin and Gierl: 1 for negligible (A), 2 for moderate (B), 3 for large (C)"
+      ),
       data = quote({
         set.seed(13)
         group <- rep(c("reference", "focal"), each = 400)
@@ -84,8 +102,8 @@ list(
         })
         colnames(x) <- paste0("i", 1:10)
       }),
-      truth = c(r2_change_of_i1 = 0.1612, size_with_3_for_C = 3),
-      within = c(0.001, 0.5),
+      truth = list(r2_change = 0.1612, size = 3),
+      within = c(r2_change = 0.001, size = 0.5),
       working = "No calculation by hand: R itself and difR agree. The change is above 0.07, so the difference is large (C). By the limits of Zumbo and Thomas it would be moderate.",
       right = list(
         "stats::glm" = function(d) {

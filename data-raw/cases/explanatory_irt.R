@@ -5,6 +5,17 @@ list(
   cases = list(
     list(
       name = "One person and one item characteristic, three categories",
+      given = c(
+        d = "one row for each answer: person, item, group (0 or 1, belongs to the person), wording (0 or 1, belongs to the item) and score (0, 1 or 2)"
+      ),
+      asks = c(
+        wording = "effect of wording, positive if it makes higher answers more likely",
+        group = "effect of group, positive if it makes higher answers more likely",
+        step1 = "step from 0 to 1: the log odds of 1 against 0 when ability, group and wording are 0",
+        step2 = "step from 1 to 2, in the same way",
+        sd_of_ability = "standard deviation of ability"
+      ),
+      only_if = "the package estimates the full partial credit model, and not the approximation by pairs of categories",
       data = quote({
         # Each person and item in a row of its own. True effects: group 0.5, wording 0.7.
         set.seed(401)
@@ -17,7 +28,7 @@ list(
         u <- runif(nrow(d))
         d$score <- (u > p[, 1]) + (u > p[, 1] + p[, 2])
       }),
-      truth = c(wording = 0.7059, group = 0.6028, step1 = 0.6086, step2 = -0.5389, sd_of_ability = 0.9704),
+      truth = list(wording = 0.7059, group = 0.6028, step1 = 0.6086, step2 = -0.5389, sd_of_ability = 0.9704),
       within = 0.02,
       working = "No calculation by hand: a maximum likelihood search written for this and TAM agree to 0.0002. The effects are within 0.11 of the true values, as expected with 400 people.",
       right = list(
@@ -75,6 +86,17 @@ list(
     ),
     list(
       name = "The same data, with the approximation by pairs of categories",
+      given = c(
+        d = "one row for each answer: person, item, group (0 or 1, belongs to the person), wording (0 or 1, belongs to the item) and score (0, 1 or 2)"
+      ),
+      asks = c(
+        wording = "effect of wording, positive if it makes higher answers more likely",
+        group = "effect of group, positive if it makes higher answers more likely",
+        step1 = "step from 0 to 1: the log odds of 1 against 0 when ability, group and wording are 0",
+        step2 = "step from 1 to 2, in the same way",
+        sd_of_ability = "standard deviation of ability"
+      ),
+      only_if = "the plan says that the package uses the approximation by pairs of neighbouring categories",
       data = quote({
         set.seed(401)
         d <- expand.grid(person = 1:400, item = 1:8)
@@ -85,10 +107,12 @@ list(
         p <- p / rowSums(p)
         u <- runif(nrow(d))
         d$score <- (u > p[, 1]) + (u > p[, 1] + p[, 2])
+      }),
+      also = quote({
         # A score of 0 is a no at step 1, 1 is a yes at step 1 and a no at step 2, 2 is a yes at step 2.
         long <- rbind(transform(d[d$score <= 1, ], step = "1", up = score), transform(d[d$score >= 1, ], step = "2", up = score - 1))
       }),
-      truth = c(wording = 0.6577, group = 0.5764, step1 = 0.5185, step2 = -0.4646, sd_of_ability = 0.8156),
+      truth = list(wording = 0.6577, group = 0.5764, step1 = 0.5185, step2 = -0.4646, sd_of_ability = 0.8156),
       within = 0.025,
       working = "No calculation by hand: a maximum likelihood search written for this and lme4 agree to 0.0001. The faster calculation that lme4 uses by default (Laplace) differs by up to 0.021. All effects are smaller than in the first case, which has the full model.",
       right = list(

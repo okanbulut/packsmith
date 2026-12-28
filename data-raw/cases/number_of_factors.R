@@ -5,6 +5,12 @@ list(
   cases = list(
     list(
       name = "One trait, eight binary items, four data sets",
+      given = c(
+        data = "a list of four data sets, each with people in rows and items in columns, 1 for right and 0 for wrong"
+      ),
+      asks = c(
+        number = "number of factors by parallel analysis for each of the four data sets"
+      ),
       data = quote({
         data <- lapply(1:4, function(seed) {
           set.seed(seed)
@@ -15,7 +21,7 @@ list(
           x
         })
       }),
-      truth = c(number = c(1, 1, 1, 1)),
+      truth = list(number = c(1, 1, 1, 1)),
       within = 0.5,
       working = "The data were made with one trait.",
       right = list(
@@ -34,13 +40,19 @@ list(
     ),
     list(
       name = "One weak trait, twenty items",
+      given = c(
+        x = "answers, with people in rows and items in columns, from 0 to 3"
+      ),
+      asks = c(
+        number = "number of factors by parallel analysis"
+      ),
       data = quote({
         set.seed(8)
         trait <- rnorm(500)
         x <- sapply(1:20, function(j) findInterval(0.45 * trait + sqrt(1 - 0.45^2) * rnorm(500), c(-1, 0, 1)))
         colnames(x) <- paste0("i", 1:20)
       }),
-      truth = c(number = 1),
+      truth = list(number = 1),
       within = 0.5,
       working = "The data were made with one trait. Several eigenvalues are larger than 1 by chance alone.",
       right = list(
@@ -54,6 +66,12 @@ list(
     ),
     list(
       name = "Two traits that correlate 0.3, ordinal items",
+      given = c(
+        x = "answers, with people in rows and items in columns, from 0 to 3"
+      ),
+      asks = c(
+        number = "number of factors by parallel analysis"
+      ),
       data = quote({
         set.seed(9)
         first <- rnorm(600)
@@ -63,7 +81,7 @@ list(
         })
         colnames(x) <- paste0("i", 1:12)
       }),
-      truth = c(number = 2),
+      truth = list(number = 2),
       within = 0.5,
       working = "The data were made with two traits.",
       right = list(

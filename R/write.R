@@ -65,6 +65,7 @@ not_offered <- function(plan) {
 
 plan_as_text <- function(plan) {
   keep <- plan[c("name", "title", "description", "functions", "checks")]
+  if (length(plan$methods)) keep$methods <- as.list(plan$methods)
   as.character(jsonlite::toJSON(keep, auto_unbox = TRUE, pretty = TRUE, null = "null"))
 }
 
@@ -358,9 +359,9 @@ write_package <- function(plan, chat, dir) {
       i = "Remove it with {.code drop_package(\"{plan$name}\")} or choose another name."
     ))
   }
-  ask <- prompt(
+  ask <- with_definitions(prompt(
     "code.md", plan = plan_as_text(plan), help = help_as_text(plan, planned_uses(plan))
-  )
+  ), plan$methods)
   files <- ask_for_code(chat, ask, plan)
   plan <- without_unused(plan, files)
 

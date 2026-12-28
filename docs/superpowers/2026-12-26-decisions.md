@@ -153,4 +153,16 @@ The author wrote ten requests, stored word for word as numbers 31 to 40 of `data
 - "marginal reliability" in the answer to question 9 was read as marginal estimation of the Rasch model
 - categories that nobody chose are renumbered, with a warning. A case can now ask for a warning, and the right numbers without it are a mistake
 - pairs of neighbouring categories in a logistic mixed model are an approximation that has to be named. It has a case of its own
-- packsmith does not use the cases yet
+
+### packsmith uses the cases
+
+The author agreed to build the cases into packsmith and to 20 test builds for at most 3 dollars. New behaviour is in `R/known.R`, tests in `test-known.R`, all RED→GREEN.
+
+- the AI that reads the request picks the methods; methods that the request mentions by name are added. The definitions go to everyone who plans, writes or checks the package
+- a separate conversation writes only the lines that get the numbers from the package. It sees the plan and what each case gives and asks for, but not the answer. packsmith writes the rest of the test file and does the comparing, so no AI can change a number or a tolerance
+- it may say that a case does not fit the package. The person sees the reason
+- a wrong answer makes the function `failed`, whatever its other checks say. A right one is worth `recovered`. How many were right stands beside the label
+- the lines go through the same tests as other checks: wrong numbers on purpose must be noticed, and a mistake in the lines can be mended once, without showing the answer
+- a package that is too slow for a case is not wrong. The case does not count then
+- tried on eight packages from earlier builds before any new one: five right, one rightly wrong (it dropped everyone with a missing answer), one with too many factors. The trial showed that the first case for item analysis was unfair: 27% of ten people can be rounded two ways, and some packages do not allow groups of 50%. It now has twenty people and groups of 30%
+- every case went through packsmith's own test file: 61 right calculations pass, 62 mistakes fail

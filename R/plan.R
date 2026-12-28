@@ -6,7 +6,8 @@ look_type <- function() {
     ),
     queries = ellmer::type_array(ellmer::type_string("A search phrase.")),
     named = ellmer::type_array(ellmer::type_string("A package the researcher asks for.")),
-    suggested = ellmer::type_array(ellmer::type_string("Another package that would help."))
+    suggested = ellmer::type_array(ellmer::type_string("Another package that would help.")),
+    methods = ellmer::type_array(ellmer::type_string("Id of a listed method."), required = FALSE)
   )
 }
 
@@ -240,10 +241,10 @@ plan_package <- function(description, chat = NULL, con = NULL) {
   }
   plan <- ask_until_usable(
     chat,
-    prompt(
+    with_definitions(prompt(
       "plan.md", rules = prompt("rules.md"), candidates = found$candidates,
       named = found$named_text
-    ),
+    ), found$methods),
     plan_type(),
     read = function(plan) tidy_plan(plan, found$named),
     problems_in = function(plan) plan_problems(plan, con, found$named),
@@ -251,6 +252,7 @@ plan_package <- function(description, chat = NULL, con = NULL) {
     hint = c(i = "Try again, or describe the package in more detail.")
   )
   plan$named <- found$named
+  plan$methods <- found$methods
   add_reference(new_plan(plan, description), con)
 }
 
@@ -259,7 +261,10 @@ plan_package <- function(description, chat = NULL, con = NULL) {
 find_functions <- function(request, topic, chat, con, also = character()) {
   look <- ask_ai(
     chat,
-    prompt("look.md", description = request, words = names_in_request(topic, con)),
+    prompt(
+      "look.md", description = request, words = names_in_request(topic, con),
+      methods = list_known_methods()
+    ),
     look_type()
   )
   if (nzchar(trimws(look$question %||% "")) && length(look$queries) == 0) {
@@ -291,7 +296,8 @@ find_functions <- function(request, topic, chat, con, also = character()) {
   )
   list(
     candidates = paste(candidates, collapse = "\n"), named = named,
-    named_text = if (length(named)) paste(named, collapse = ", ") else "(none)"
+    named_text = if (length(named)) paste(named, collapse = ", ") else "(none)",
+    methods = find_methods(topic, look$methods)
   )
 }
 

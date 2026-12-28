@@ -1,12 +1,14 @@
 # Test cases for ten common methods
 
-**Draft, written by AI. packsmith does not use these cases yet.** The author of packsmith
+**Draft, written by AI. packsmith uses these cases since 28 December 2026.** The author of packsmith
 answered 14 open questions on 28 December 2026, and the cases follow the answers (see
 "Decided" under each method). The numbers have not been confirmed one by one.
 
 Each case has fixed data, the known answer and how it was reached, and how far a
-calculation may be off. After the review, a package that packsmith builds for one of
-these methods can be tested against them.
+calculation may be off. When a request needs one of these methods, packsmith gives the
+definition to the AI that plans, writes and checks the package. Then it tests the
+finished package with the cases. The answers are shown only to the author of the code,
+and only after the package got one wrong.
 
 There are 25 cases for 10 methods. Each case was tested from both sides:
 
@@ -41,7 +43,7 @@ k / (k - 1) * (1 - sum of the item variances / variance of the total score), for
 
 Answer:
 
-- alpha: **0.8382** (within 0.001)
+- raw coefficient alpha, not standardized: **0.8382** (within 0.001)
 
 Each item has variance 2.5, together 7.5. The total scores are 4, 6, 9, 12 and 14 with variance 17. 3/2 * (1 - 7.5/17) = 0.8382.
 
@@ -56,7 +58,7 @@ Caught:
 
 Answer:
 
-- alpha: **0.7083** (within 0.001)
+- raw coefficient alpha, not standardized: **0.7083** (within 0.001)
 
 The variances add up to 1 + 1 + 4 + 9 = 15. The variance of the total is 15 + 2 * 0.5 * (1 + 2 + 3 + 2 + 3 + 6) = 32. 4/3 * (1 - 15/32) = 0.7083. Standardized alpha would be 4 * 0.5 / (1 + 3 * 0.5) = 0.8.
 
@@ -78,7 +80,7 @@ Caught:
 
 Answer:
 
-- alpha: **-0.375** (within 0.001)
+- raw coefficient alpha of the items as they are, without reversing any: **-0.375** (within 0.001)
 
 i3 is the third item of the first case, reversed. The total scores are 8, 6, 11, 8 and 12 with variance 6. 3/2 * (1 - 7.5/6) = -0.375. A negative alpha is a result, not an error.
 
@@ -103,7 +105,7 @@ Caught:
 
 Answer:
 
-- alpha: **0.6756** (within 0.001)
+- raw coefficient alpha, not standardized: **0.6756** (within 0.001)
 
 Each variance uses everyone who answered the item, and each covariance everyone who answered both items. The variances are 8/3, 8/3 and 52/21, together 7.8095. The covariances are 2 (five people), 14/15 (six) and 4/15 (six), together 3.2. The variance of the total is 7.8095 + 2 * 3.2 = 14.2095. 3/2 * (1 - 7.8095/14.2095) = 0.6756.
 
@@ -128,7 +130,7 @@ Caught:
 
 ## Coefficient omega
 
-Omega total: variance of the total score that comes from the common factors, divided by all of its variance. With one factor: (sum of loadings)^2 / ((sum of loadings)^2 + sum of unique variances). Omega hierarchical counts only the general factor.
+Omega total: variance of the total score that comes from the common factors, divided by all of its variance. With one factor: (sum of loadings)^2 / ((sum of loadings)^2 + sum of unique variances). Omega hierarchical counts only the general factor. For items with few categories, the package says whether it uses the scores as they are or polychoric correlations.
 
 [Data and code](coefficient_omega.R). Source: McDonald (1999), Test Theory: A Unified Treatment.
 
@@ -136,7 +138,7 @@ Omega total: variance of the total score that comes from the common factors, div
 
 Answer:
 
-- omega: **0.7494** (within 0.002)
+- omega total, from a model with one factor: **0.7494** (within 0.002)
 
 The loadings add up to 2.6, squared 6.76. The unique variances are 0.36, 0.51, 0.64 and 0.75, together 2.26. 6.76 / (6.76 + 2.26) = 0.7494. Alpha would be 0.7421.
 
@@ -152,8 +154,8 @@ Caught:
 
 Answer:
 
-- hierarchical: **0.734** (within 0.005)
-- total: **0.8691** (within 0.005)
+- omega hierarchical: the general factor alone: **0.734** (within 0.005)
+- omega total: the general factor and the group factors: **0.8691** (within 0.005)
 
 The general loadings add up to 5.04, squared 25.402. The specific loadings of the three groups add up to 0.915, 1.260 and 1.500, their squares to 4.675. The total score has variance 34.606. 25.402 / 34.606 = 0.7340 and (25.402 + 4.675) / 34.606 = 0.8691.
 
@@ -180,36 +182,22 @@ Difficulty: proportion of right answers. Discrimination: correlation of the item
 
 [Data and code](classical_item_analysis.R). Source: Kelley (1939), Journal of Educational Psychology, on the 27% groups.
 
-### Ten people, five items, by hand
-
-| i1 | i2 | i3 | i4 | i5 |
-|---|---|---|---|---|
-| 1 | 1 | 1 | 1 | 1 |
-| 1 | 1 | 1 | 1 | 0 |
-| 1 | 1 | 1 | 0 | 1 |
-| 1 | 1 | 1 | 0 | 0 |
-| 1 | 1 | 0 | 1 | 0 |
-| 1 | 1 | 0 | 0 | 0 |
-| 1 | 0 | 1 | 0 | 0 |
-| 1 | 0 | 0 | 0 | 0 |
-| 0 | 1 | 0 | 0 | 0 |
-| 0 | 0 | 0 | 0 | 0 |
+### Twenty people, five items, by hand
 
 Answer:
 
-- difficulty: **0.8, 0.7, 0.5, 0.3, 0.2** (within 0.001)
-- corrected r: **0.4729, 0.4193, 0.5071, 0.4193, 0.4729** (within 0.001)
-- upper minus lower with 27 percent: **0.6667, 0.6667, 1, 0.6667, 0.6667** (within 0.001)
-- upper minus lower with 50 percent: **0.4, 0.6, 0.6, 0.6, 0.4** (within 0.001)
+- proportion right for each item: **0.8, 0.7, 0.5, 0.3, 0.2** (within 0.001)
+- correlation of each item with the total of the other items: **0.4729, 0.4193, 0.5071, 0.4193, 0.4729** (within 0.001)
+- for each item, proportion right in the group with the highest totals minus that in the group with the lowest, with 30% of the people in each group: **0.6667, 0.6667, 1, 0.6667, 0.6667** (within 0.001)
 
-For i3, the five people who were right have a mean of 2.6 on the other items, the others 1.4. The standard deviation of these scores is 1.1832 (divided by n). (2.6 - 1.4) * sqrt(0.5 * 0.5) / 1.1832 = 0.5071. 27% of ten people is 2.7, so three in each group: totals 5, 4, 4 against 1, 1, 0. With 50% it is five in each.
+For i3, the ten people who were right have a mean of 2.6 on the other items, the others 1.4. The standard deviation of these scores is 1.1832 (divided by n). (2.6 - 1.4) * sqrt(0.5 * 0.5) / 1.1832 = 0.5071. 30% of twenty people is six in each group: totals 5, 5, 4, 4, 4, 4 against 1, 1, 1, 1, 0, 0. For i1 that is 6/6 - 2/6 = 0.667.
 
 Agree: own formulas; psych::alpha and tables; CTT::itemAnalysis.
 
 Caught:
 
 - total still contains the item (240 times the tolerance off)
-- always 27%, whatever was asked for (400 times the tolerance off)
+- always 27%, whatever was asked for (130 times the tolerance off)
 
 ### Missing answers, and an item that everyone gets right
 
@@ -224,8 +212,8 @@ Caught:
 
 Answer:
 
-- difficulty: **1, 0.6, 0.5, 0.4** (within 0.001)
-- corrected r of i1: **missing** (within 0.001)
+- proportion right for each item, among those who answered it: **1, 0.6, 0.5, 0.4** (within 0.001)
+- correlation of i1 with the total of the other items: **missing** (within 0.001)
 
 Difficulty is the proportion among those who answered: 3 of 5 for i2 and 2 of 5 for i4. The correlation of i1 does not exist, because everyone has the same score. It is missing, not 0, and not an error.
 
@@ -259,9 +247,9 @@ People are matched on the total score, including the studied item. The common od
 
 Answer:
 
-- odds ratio: **2.8** (within 0.001)
-- delta: **-2.4196** (within 0.001)
-- chi squared corrected: **6.4414** (within 0.001)
+- Mantel-Haenszel common odds ratio of the item named studied, above 1 if the item is easier for the reference group: **2.8** (within 0.001)
+- ETS delta of that item, negative if it is harder for the focal group: **-2.4196** (within 0.001)
+- Mantel-Haenszel chi-squared of that item, with the continuity correction: **6.4414** (within 0.001)
 
 Only scores 1 and 2 count. Score 1: reference 10 right and 20 wrong, focal 5 and 25. Score 2: 30 and 10 against 20 and 20. (10 * 25 / 60 + 30 * 20 / 80) / (20 * 5 / 60 + 10 * 20 / 80) = 11.667 / 4.167 = 2.8. Expected right answers of the reference group: 7.5 and 25, variances 2.8602 and 4.7468. (|40 - 32.5| - 0.5)^2 / 7.6070 = 6.4414. Without the correction of 0.5 it would be 7.3945.
 
@@ -278,8 +266,7 @@ Caught:
 
 Answer:
 
-- odds ratio of the item with DIF: **2.562** (within 0.01)
-- odds ratio of an item without DIF: **1.023** (within 0.01)
+- Mantel-Haenszel common odds ratio of items i1 and i10, above 1 if the item is easier for the reference group: **2.562, 1.023** (within 0.01)
 
 No calculation by hand: R itself and difR agree. The true odds ratios are exp(0.8) = 2.23 for i1 and 1 for i10, within sampling error.
 
@@ -312,10 +299,10 @@ Three logistic models of the answer to one item: total score; score and group; s
 
 Answer:
 
-- uniform: **76.4705, 0.2164, 0.6842** (within 0.02)
-- nonuniform: **0.0237, 28.8844, 1.5395** (within 0.02)
-- r2 change: **0.0612, 0.0243, 0.0018** (within 0.001)
-- size with 1 for A and 2 for B: **2, 1, 1** (within 0.5)
+- likelihood ratio chi-squared for uniform DIF in items i1, i2 and i3: adding the group to the total score: **76.4705, 0.2164, 0.6842** (within 0.02)
+- likelihood ratio chi-squared for non-uniform DIF in these items: adding the product of total score and group to both: **0.0237, 28.8844, 1.5395** (within 0.02)
+- change in Nagelkerke's R squared for these items, for both kinds of DIF together: **0.0612, 0.0243, 0.0018** (within 0.001)
+- size of DIF for these items by the limits of Jodoin and Gierl: 1 for negligible (A), 2 for moderate (B), 3 for large (C): **2, 1, 1** (within 0.5)
 
 No calculation by hand: R itself, a maximum likelihood search written for this and difR agree to four digits. Large values are expected for the uniform test of i1 and the non-uniform test of i2 only.
 
@@ -332,8 +319,8 @@ Caught:
 
 Answer:
 
-- r2 change of i1: **0.1612** (within 0.001)
-- size with 3 for C: **3** (within 0.5)
+- change in Nagelkerke's R squared for item i1, for both kinds of DIF together: **0.1612** (within 0.001)
+- size of DIF for i1 by the limits of Jodoin and Gierl: 1 for negligible (A), 2 for moderate (B), 3 for large (C): **3** (within 0.5)
 
 No calculation by hand: R itself and difR agree. The change is above 0.07, so the difference is large (C). By the limits of Zumbo and Thomas it would be moderate.
 
@@ -364,7 +351,7 @@ Compare the eigenvalues of the correlations with those of random data of the sam
 
 Answer:
 
-- number: **1, 1, 1, 1** (within 0.5)
+- number of factors by parallel analysis for each of the four data sets: **1, 1, 1, 1** (within 0.5)
 
 The data were made with one trait.
 
@@ -379,7 +366,7 @@ Caught:
 
 Answer:
 
-- number: **1** (within 0.5)
+- number of factors by parallel analysis: **1** (within 0.5)
 
 The data were made with one trait. Several eigenvalues are larger than 1 by chance alone.
 
@@ -393,7 +380,7 @@ Caught:
 
 Answer:
 
-- number: **2** (within 0.5)
+- number of factors by parallel analysis: **2** (within 0.5)
 
 The data were made with two traits.
 
@@ -425,7 +412,7 @@ The log odds of a right answer are ability minus difficulty. Difficulties are co
 
 Answer:
 
-- difficulty: **-0.6931, 0, 0.6931** (within 0.01)
+- difficulty of each item, after subtracting their mean: **-0.6931, 0, 0.6931** (within 0.01)
 
 Among people with one right answer, the chance that it is item i is exp(-b_i) divided by the sum over the items. Counts of 80, 40 and 20 therefore mean steps of log(2) = 0.6931. The groups with 0 and 3 and with 1 and 2 right answers are equally large, so a normal distribution of ability fits perfectly too.
 
@@ -441,7 +428,7 @@ Caught:
 
 Answer:
 
-- difficulty: **-1.325, -1.173, -0.904, -0.314, -0.071, 0.11, 0.42, 0.692, 1.163, 1.402** (within 0.03)
+- difficulty of each item, after subtracting their mean: **-1.325, -1.173, -0.904, -0.314, -0.071, 0.11, 0.42, 0.692, 1.163, 1.402** (within 0.03)
 
 No calculation by hand: the marginal estimates of mirt and TAM agree to 0.0001. Conditional estimates (eRm) differ by at most 0.005, so they pass too. All are within 0.18 of the true difficulties, as expected with a thousand people.
 
@@ -473,8 +460,8 @@ The probability of a right answer is 1 / (1 + exp(-a * (theta - b))), with discr
 
 Answer:
 
-- probability: **0.0953, 0.5, 0.9047** (within 0.001)
-- information: **0.1941, 0.5625, 0.1941** (within 0.001)
+- probability of a right answer at each ability: **0.0953, 0.5, 0.9047** (within 0.001)
+- information of the item at each ability: **0.1941, 0.5625, 0.1941** (within 0.001)
 
 1 / (1 + exp(1.5 * 1.5)) = 0.0953. The information is a^2 * p * (1 - p), so 2.25 * 0.25 = 0.5625 at theta = b.
 
@@ -496,8 +483,8 @@ Caught:
 
 Answer:
 
-- eap: **0.1545, 1.3549, -1.0727** (within 0.005)
-- sd: **0.6577, 0.683, 0.756** (within 0.005)
+- ability of each person by EAP, with a standard normal prior: **0.1545, 1.3549, -1.0727** (within 0.005)
+- standard deviation of the posterior distribution of each person: **0.6577, 0.683, 0.756** (within 0.005)
 
 The items have a = 1, 1.5, 0.8, 2 and b = -1, 0, 0.5, 1. EAP is the mean, and SD the standard deviation, of the ability given the answers, with a standard normal prior. The integrals were calculated numerically with integrate(). catR agrees.
 
@@ -512,8 +499,8 @@ Caught:
 
 Answer:
 
-- a: **0.686, 0.992, 1.046, 1.185, 1.396, 1.758, 0.943, 1.414** (within 0.05)
-- b: **-1.47, 0.869, -0.371, 0.485, 0.024, -0.959, 1.576, 0.812** (within 0.05)
+- discrimination of each item: **0.686, 0.992, 1.046, 1.185, 1.396, 1.758, 0.943, 1.414** (within 0.05)
+- difficulty of each item, not the intercept: **-1.47, 0.869, -0.371, 0.485, 0.024, -0.959, 1.576, 0.812** (within 0.05)
 
 No calculation by hand: mirt and ltm differ by at most 0.001. All are within 0.14 of the true values, as expected with two thousand people.
 
@@ -538,7 +525,7 @@ Caught:
 
 ## Graded response model
 
-The probability of answering in category k or higher is 1 / (1 + exp(-a * (theta - b_k))). A category's probability is the difference between two neighbours. The thresholds b_k rise with k. No constant 1.7.
+The probability of answering in category k or higher is 1 / (1 + exp(-a * (theta - b_k))). A category's probability is the difference between two neighbours. The thresholds b_k rise with k. No constant 1.7. Categories of an item that nobody chose are merged: the others are renumbered without a gap, with a warning.
 
 [Data and code](graded_response_model.R). Source: Samejima (1969), Psychometrika Monograph Supplement.
 
@@ -546,7 +533,7 @@ The probability of answering in category k or higher is 1 / (1 + exp(-a * (theta
 
 Answer:
 
-- probability: **0.1419, 0.2125, 0.4142, 0.2315** (within 0.001)
+- probability of each of the four categories, from the lowest to the highest: **0.1419, 0.2125, 0.4142, 0.2315** (within 0.001)
 
 The probabilities of category 1, 2 and 3 or higher are 1 / (1 + exp(-1.8)) = 0.8581, 1 / (1 + exp(-0.6)) = 0.6457 and 1 / (1 + exp(1.2)) = 0.2315. The differences are 0.1419, 0.2125, 0.4142 and 0.2315, together 1.
 
@@ -562,10 +549,10 @@ Caught:
 
 Answer:
 
-- a: **0.94, 1.044, 1.384, 1.891, 1.079** (within 0.05)
-- first threshold: **-1.492, -1.277, -0.814, -0.975, -1.768** (within 0.05)
-- second threshold: **-0.007, 0.152, 0.366, -0.008, -0.348** (within 0.05)
-- third threshold: **1.433, 1.314, 1.289, 0.984, 1.158** (within 0.05)
+- discrimination of each item: **0.94, 1.044, 1.384, 1.891, 1.079** (within 0.05)
+- first threshold of each item: **-1.492, -1.277, -0.814, -0.975, -1.768** (within 0.05)
+- second threshold of each item: **-0.007, 0.152, 0.366, -0.008, -0.348** (within 0.05)
+- third threshold of each item: **1.433, 1.314, 1.289, 0.984, 1.158** (within 0.05)
 
 No calculation by hand: mirt and ltm agree. All are within 0.16 of the true values, as expected with 1500 people.
 
@@ -580,10 +567,10 @@ Caught:
 
 Answer:
 
-- a: **0.943, 1.02, 1.364, 1.911, 1.081** (within 0.05)
-- first threshold: **-1.488, -1.296, -0.822, -0.97, -1.765** (within 0.05)
-- second threshold: **-0.006, 0.159, 0.369, -0.008, -0.348** (within 0.05)
-- third threshold: **1.43, missing, 1.301, 0.98, 1.155** (within 0.05)
+- discrimination of each item: **0.943, 1.02, 1.364, 1.911, 1.081** (within 0.05)
+- first threshold of each item: **-1.488, -1.296, -0.822, -0.97, -1.765** (within 0.05)
+- second threshold of each item: **-0.006, 0.159, 0.369, -0.008, -0.348** (within 0.05)
+- third threshold of each item, and a missing value where an item has only two: **1.43, missing, 1.301, 0.98, 1.155** (within 0.05)
 - and a warning
 
 No calculation by hand: mirt and ltm agree after i2 is renumbered from 0, 1, 3 to 0, 1, 2. i2 then has two thresholds, close to its first two in the second case. The package has to warn.
@@ -616,10 +603,11 @@ Partial credit model: the log odds of category k against k - 1 are ability plus 
 
 Answer:
 
-- wording: **0.7059** (within 0.02)
-- group: **0.6028** (within 0.02)
-- step: **0.6086, -0.5389** (within 0.02)
-- sd of ability: **0.9704** (within 0.02)
+- effect of wording, positive if it makes higher answers more likely: **0.7059** (within 0.02)
+- effect of group, positive if it makes higher answers more likely: **0.6028** (within 0.02)
+- step from 0 to 1: the log odds of 1 against 0 when ability, group and wording are 0: **0.6086** (within 0.02)
+- step from 1 to 2, in the same way: **-0.5389** (within 0.02)
+- standard deviation of ability: **0.9704** (within 0.02)
 
 No calculation by hand: a maximum likelihood search written for this and TAM agree to 0.0002. The effects are within 0.11 of the true values, as expected with 400 people.
 
@@ -637,10 +625,11 @@ Caught:
 
 Answer:
 
-- wording: **0.6577** (within 0.025)
-- group: **0.5764** (within 0.025)
-- step: **0.5185, -0.4646** (within 0.025)
-- sd of ability: **0.8156** (within 0.025)
+- effect of wording, positive if it makes higher answers more likely: **0.6577** (within 0.025)
+- effect of group, positive if it makes higher answers more likely: **0.5764** (within 0.025)
+- step from 0 to 1: the log odds of 1 against 0 when ability, group and wording are 0: **0.5185** (within 0.025)
+- step from 1 to 2, in the same way: **-0.4646** (within 0.025)
+- standard deviation of ability: **0.8156** (within 0.025)
 
 No calculation by hand: a maximum likelihood search written for this and lme4 agree to 0.0001. The faster calculation that lme4 uses by default (Laplace) differs by up to 0.021. All effects are smaller than in the first case, which has the full model.
 

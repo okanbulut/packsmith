@@ -15,15 +15,10 @@ table_of <- function(x) {
 }
 number <- function(x) ifelse(is.na(x), "missing", format(round(x, 4), drop0trailing = TRUE, trim = TRUE))
 answer <- function(case) {
-  # c(b = c(1, 2)) has the names b1 and b2: one line per quantity.
-  names <- sub("^(.*?[A-Za-z_])[0-9]+$", "\\1", names(case$truth), perl = TRUE)
-  single <- !names %in% names[duplicated(names)]
-  names[single] <- names(case$truth)[single]
-  within <- rep_len(case$within, length(case$truth))
-  vapply(unique(names), function(q) {
-    limit <- unique(within[names == q])
-    sprintf("- %s: **%s** (within %s)", gsub("_", " ", q),
-            paste(vapply(case$truth[names == q], number, ""), collapse = ", "), format(limit))
+  within <- if (is.null(names(case$within))) stats::setNames(rep(case$within, length(case$truth)), names(case$truth)) else case$within
+  vapply(names(case$truth), function(q) {
+    sprintf("- %s: **%s** (within %s)", case$asks[[q]],
+            paste(vapply(case$truth[[q]], number, ""), collapse = ", "), format(within[[q]]))
   }, "")
 }
 far <- function(x) ifelse(is.finite(x), paste(format(x, big.mark = ",", scientific = FALSE, trim = TRUE, drop0trailing = TRUE), "times the tolerance off"), "missing where a number belongs, or the other way round")
@@ -55,12 +50,14 @@ body <- unlist(lapply(methods, function(m) {
 
 top <- c(
   "# Test cases for ten common methods", "",
-  "**Draft, written by AI. packsmith does not use these cases yet.** The author of packsmith",
+  "**Draft, written by AI. packsmith uses these cases since 28 December 2026.** The author of packsmith",
   sprintf("answered %d open questions on 28 December 2026, and the cases follow the answers (see", question),
   "\"Decided\" under each method). The numbers have not been confirmed one by one.", "",
   "Each case has fixed data, the known answer and how it was reached, and how far a",
-  "calculation may be off. After the review, a package that packsmith builds for one of",
-  "these methods can be tested against them.", "",
+  "calculation may be off. When a request needs one of these methods, packsmith gives the",
+  "definition to the AI that plans, writes and checks the package. Then it tests the",
+  "finished package with the cases. The answers are shown only to the author of the code,",
+  "and only after the package got one wrong.", "",
   sprintf("There are %d cases for %d methods. Each case was tested from both sides:", length(cases), length(methods)), "",
   sprintf("- %d of %d correct calculations agree with the answers", sum(checks$kind == "right" & checks$agrees), n("right")),
   sprintf("- %d of %d typical mistakes are caught", sum(checks$kind == "wrong" & !checks$agrees), n("wrong")), "",

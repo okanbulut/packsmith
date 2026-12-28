@@ -22,6 +22,12 @@ Give packages too, by their exact names on CRAN:
   Give none if R's own functions are enough, or if the researcher wants something
   written from scratch or built only on certain packages.
 
+Give `methods` as well: the ids of those methods in this list that the package will
+have to calculate, even if the researcher does not name them. For the reliability of a
+scale, for example, that is usually coefficient alpha. Give none if none is needed.
+
+{{methods}}
+
 These words of the request are also names of packages. Judge from the request
 whether the package is meant:
 

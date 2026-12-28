@@ -1,10 +1,16 @@
 list(
   method = "coefficient_omega",
   title = "Coefficient omega",
-  definition = "Omega total: variance of the total score that comes from the common factors, divided by all of its variance. With one factor: (sum of loadings)^2 / ((sum of loadings)^2 + sum of unique variances). Omega hierarchical counts only the general factor.",
+  definition = "Omega total: variance of the total score that comes from the common factors, divided by all of its variance. With one factor: (sum of loadings)^2 / ((sum of loadings)^2 + sum of unique variances). Omega hierarchical counts only the general factor. For items with few categories, the package says whether it uses the scores as they are or polychoric correlations.",
   cases = list(
     list(
       name = "One factor with unequal loadings",
+      given = c(
+        x = "scores, with people in rows and items in columns"
+      ),
+      asks = c(
+        omega = "omega total, from a model with one factor"
+      ),
       data = quote({
         # The covariances in these data are exactly those of the model.
         set.seed(2)
@@ -15,7 +21,7 @@ list(
         x <- z %*% solve(chol(cov(z))) %*% chol(covariance)
         colnames(x) <- paste0("i", 1:4)
       }),
-      truth = c(omega = 6.76 / 9.02),
+      truth = list(omega = 6.76 / 9.02),
       within = 0.002,
       working = "The loadings add up to 2.6, squared 6.76. The unique variances are 0.36, 0.51, 0.64 and 0.75, together 2.26. 6.76 / (6.76 + 2.26) = 0.7494. Alpha would be 0.7421.",
       right = list(
@@ -40,6 +46,15 @@ list(
     ),
     list(
       name = "A general factor and three groups of items",
+      given = c(
+        x = "scores, with people in rows and items in columns",
+        group = "the group of each item, 1 to 3"
+      ),
+      asks = c(
+        hierarchical = "omega hierarchical: the general factor alone",
+        total = "omega total: the general factor and the group factors"
+      ),
+      only_if = "the package fits a general factor and group factors",
       data = quote({
         # Group factors load 0.9, 0.8 and 0.7 on the general factor.
         set.seed(3)
@@ -53,7 +68,7 @@ list(
         x <- z %*% solve(chol(cov(z))) %*% chol(covariance)
         colnames(x) <- paste0("i", 1:9)
       }),
-      truth = c(hierarchical = 0.7340, total = 0.8691),
+      truth = list(hierarchical = 0.7340, total = 0.8691),
       within = 0.005,
       working = "The general loadings add up to 5.04, squared 25.402. The specific loadings of the three groups add up to 0.915, 1.260 and 1.500, their squares to 4.675. The total score has variance 34.606. 25.402 / 34.606 = 0.7340 and (25.402 + 4.675) / 34.606 = 0.8691.",
       right = list(

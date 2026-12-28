@@ -46,6 +46,12 @@ anything may be mended up to three times. Corrections are shown, and noted
 beside the label. Labels describe tests on small examples. They are not a
 substitute for your own judgement about the method.
 
+For ten common methods, such as coefficient alpha, Mantel-Haenszel DIF and the
+Rasch model, packsmith brings its own definitions and test cases with known
+answers. The definitions guide the plan unless you ask for something else. If the
+finished package gets one of the answers wrong, its label is \code{failed}. To build
+without them, set \code{options(packsmith.cases = FALSE)}.
+
 Code that deletes or writes files, runs system commands or uses the internet is
 shown to you before it runs. Generated code runs in a separate R process with a time
 limit and without your keys. This limits accidents, but it is not a security

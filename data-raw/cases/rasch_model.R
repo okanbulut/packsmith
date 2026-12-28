@@ -5,6 +5,12 @@ list(
   cases = list(
     list(
       name = "Three items that fit the model perfectly",
+      given = c(
+        x = "answers, with people in rows and items in columns, 1 for right and 0 for wrong"
+      ),
+      asks = c(
+        difficulty = "difficulty of each item, after subtracting their mean"
+      ),
       data = quote({
         # Among people with one right answer, the counts are 4 to 2 to 1. The same holds for two.
         patterns <- rbind(c(0, 0, 0), c(1, 0, 0), c(0, 1, 0), c(0, 0, 1),
@@ -12,7 +18,7 @@ list(
         x <- patterns[rep(1:8, c(120, 80, 40, 20, 80, 40, 20, 120)), ]
         colnames(x) <- paste0("i", 1:3)
       }),
-      truth = c(difficulty = c(-log(2), 0, log(2))),
+      truth = list(difficulty = c(-log(2), 0, log(2))),
       within = 0.01,
       working = "Among people with one right answer, the chance that it is item i is exp(-b_i) divided by the sum over the items. Counts of 80, 40 and 20 therefore mean steps of log(2) = 0.6931. The groups with 0 and 3 and with 1 and 2 right answers are equally large, so a normal distribution of ability fits perfectly too.",
       right = list(
@@ -28,6 +34,12 @@ list(
     ),
     list(
       name = "A thousand people, ten items",
+      given = c(
+        x = "answers, with people in rows and items in columns, 1 for right and 0 for wrong"
+      ),
+      asks = c(
+        difficulty = "difficulty of each item, after subtracting their mean"
+      ),
       data = quote({
         set.seed(10)
         difficulty <- c(-1.5, -1.2, -0.8, -0.4, -0.1, 0.1, 0.4, 0.8, 1.2, 1.5)
@@ -35,7 +47,7 @@ list(
         x <- sapply(difficulty, function(b) (runif(1000) < plogis(theta - b)) * 1)
         colnames(x) <- paste0("i", 1:10)
       }),
-      truth = c(difficulty = c(-1.325, -1.173, -0.904, -0.314, -0.071, 0.110, 0.420, 0.692, 1.163, 1.402)),
+      truth = list(difficulty = c(-1.325, -1.173, -0.904, -0.314, -0.071, 0.110, 0.420, 0.692, 1.163, 1.402)),
       within = 0.03,
       working = "No calculation by hand: the marginal estimates of mirt and TAM agree to 0.0001. Conditional estimates (eRm) differ by at most 0.005, so they pass too. All are within 0.18 of the true difficulties, as expected with a thousand people.",
       right = list(

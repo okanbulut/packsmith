@@ -110,10 +110,10 @@ plan_change <- function(old, change, chat, con) {
   }
   plan <- ask_until_usable(
     chat,
-    prompt(
+    with_definitions(prompt(
       "change.md", rules = prompt("rules.md"), plan = plan_as_text(old),
       change = change, candidates = found$candidates, named = found$named_text
-    ),
+    ), union(unlist(old$methods), found$methods)),
     change_type(),
     read = function(reply) tidy_plan(merge_change(old, reply), found$named),
     problems_in = function(plan) c(change_problems(plan), plan_problems(plan, con, found$named)),
@@ -121,6 +121,7 @@ plan_change <- function(old, change, chat, con) {
     hint = c(i = "Nothing was changed. Try again, or describe the change in more detail.")
   )
   plan$named <- found$named
+  plan$methods <- union(unlist(old$methods), found$methods)
   add_reference(
     new_plan(plan, paste0(old$description, "\n\nLater change: ", change)), con
   )
@@ -157,7 +158,7 @@ write_change <- function(path, plan, chat) {
   files <- read_code(path)
   stays <- setdiff(names_of(plan$functions), plan$touched)
   if (length(plan$touched)) {
-    ask <- paste0(
+    ask <- with_definitions(paste0(
       prompt(
         "code.md", plan = plan_as_text(plan),
         help = help_as_text(plan, planned_uses(part_of_plan(plan, plan$touched)))
@@ -167,7 +168,7 @@ write_change <- function(path, plan, chat) {
         "change-code.md", functions = paste0(plan$touched, "()", collapse = ", "),
         code = paste0("### ", names(files), ".R\n\n", unlist(files), collapse = "\n\n")
       )
-    )
+    ), plan$methods)
     new <- ask_for_code(chat, ask, plan, files[names(files) %in% stays])
     write_code(path, new[plan$touched])
   }
@@ -181,6 +182,15 @@ renumber_checks <- function(path, plan) {
   dir <- file.path(path, "tests", "testthat")
   files <- list.files(dir, "^test-.*\\.R$")
   part <- check_parts(files)
+  # A case with a known answer has no number in the plan. It is written again if it
+  # calls a function that changes.
+  known <- files[is_known(part$which)]
+  affected <- vapply(known, function(file) {
+    length(known_functions(known_code(file.path(dir, file)), c(plan$touched, plan$removed))) > 0
+  }, NA)
+  unlink(file.path(dir, known[affected]))
+  files <- files[!is_known(part$which)]
+  part <- part[!is_known(part$which), ]
   text <- lapply(file.path(dir, files), readLines, encoding = "UTF-8", warn = FALSE)
   stays <- part$fun %in% setdiff(names_of(plan$functions), plan$touched)
   now <- ifelse(
@@ -192,7 +202,8 @@ renumber_checks <- function(path, plan) {
   for (i in which(stays)) {
     writeLines(text[[i]], file.path(dir, now[i]), useBytes = TRUE)
   }
-  data.frame(old = files[stays], new = now[stays])
+  same <- known[!affected]
+  data.frame(old = c(files[stays], same), new = c(now[stays], same))
 }
 
 #' Change a package you made
@@ -262,6 +273,7 @@ change_package <- function(name, change, chat = NULL, ask = interactive()) {
   if (length(plan$touched)) {
     cli::cli_inform(c(">" = "Writing checks for the numbers, without looking at the code"))
     plan <- write_checks(plan, chat, work, only = plan$touched)
+    write_known(plan, chat, work)
   }
   done <- finish_build(plan, chat, coder, work, approve, corrected)
 
