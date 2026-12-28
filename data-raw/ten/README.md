@@ -6,7 +6,8 @@ of them was tried.
 - `results.csv`: one row per request. `label` is the weakest label of its functions,
   `by_function` lists them all, and `recalculated` is what a separate calculation
   showed. `label_after_fixes` is the last label of the four requests that were
-  repeated after packsmith was improved.
+  repeated after packsmith was improved. A typing error in request 36 ("meditation")
+  is corrected here. packsmith was given the original in `../requests.csv`.
 - `packages/`: the code and checks of the eight packages, as packsmith built them.
   Two are wrong in part (31 and 40), so do not use them for real work.
 - `packages-after-fixes/`: packages from the repeats. Request 40 was repeated five
