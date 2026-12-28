@@ -77,7 +77,7 @@ once for each request. Please do so too if you got stuck or gave up: those repor
 help the most.
 
 The form needs a free GitHub account, and what you write there is public. You can also
-email Okan Bulut at [bulut@ualberta.ca](mailto:bulut@ualberta.ca?subject=packsmith%20test).
+email Dr. Okan Bulut at [bulut@ualberta.ca](mailto:bulut@ualberta.ca?subject=packsmith%20test).
 Please include:
 
 - your request, word for word;
