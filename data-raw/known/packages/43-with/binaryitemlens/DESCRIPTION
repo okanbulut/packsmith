@@ -1,0 +1,18 @@
+Package: binaryitemlens
+Title: Binary Item Analysis
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Item analysis for
+        a test with right and wrong answers: how hard each item is, how
+        well it fits with the rest of the test, and how much better the
+        strongest students do on it than the weakest. Some students did
+        not answer every item.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Imports: mcqAnalysis, stats
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

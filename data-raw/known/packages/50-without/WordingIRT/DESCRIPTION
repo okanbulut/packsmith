@@ -1,0 +1,17 @@
+Package: WordingIRT
+Title: Explanatory Rating Scale Models
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Explain the
+        answers to rating-scale items by the wording of the item and
+        the group a person belongs to, with an explanatory item
+        response model.
+License: GPL-3
+Encoding: UTF-8
+Imports: brms, methods, parallel, stats
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

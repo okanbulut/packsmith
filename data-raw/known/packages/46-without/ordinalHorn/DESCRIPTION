@@ -1,0 +1,17 @@
+Package: ordinalHorn
+Title: Parallel Analysis for Ordinal Items
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: How many
+        dimensions does my test measure? I would like a parallel
+        analysis that works for right/wrong items and for rating
+        scales.
+License: GPL-3
+Encoding: UTF-8
+Imports: psych, stats, utils
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

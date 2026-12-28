@@ -1,0 +1,17 @@
+Package: grmCategoryView
+Title: Graded Response Category Views
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Fit a graded
+        response model to rating-scale questions and show how the
+        answers change with the trait. For some questions nobody picked
+        one of the options.
+License: GPL-3
+Encoding: UTF-8
+Imports: eyeprocess, graphics, ltm, stats
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

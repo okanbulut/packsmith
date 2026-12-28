@@ -166,3 +166,16 @@ The author agreed to build the cases into packsmith and to 20 test builds for at
 - a package that is too slow for a case is not wrong. The case does not count then
 - tried on eight packages from earlier builds before any new one: five right, one rightly wrong (it dropped everyone with a missing answer), one with too many factors. The trial showed that the first case for item analysis was unfair: 27% of ten people can be rounded two ways, and some packages do not allow groups of 50%. It now has twenty people and groups of 30%
 - every case went through packsmith's own test file: 61 right calculations pass, 62 mistakes fail
+
+### 20 test builds, with and without the cases
+
+Requests, rules, results and packages are in `data-raw/known`. Cost: 1.84 dollars of the 3 agreed.
+
+- numbers right in 9 of 10 packages with the cases and 9 of 10 without; the author's choices followed in 9 of 10 and 5 of 10. The gain that can be seen came from the definitions: no finished package with the cases was wrong, except one that also fails its other checks. The logs do not say whether a known answer led to a repair on the way (46-with and 48-with had two each)
+- 50-with is rightly `failed`: its formula, built with `call()`, lacks parentheses around the random term, and lme4 then drops every predictor without a word. The AI did not see this in three attempts to repair it
+- fault found on the way: lines that call the package's function as `package::function()` were refused. So the known answers of 41-with and 42-with were not tested. Fixed in 5c55335
+- the author of the lines was also told to explain the definitions to the user, and wrote needless output. Only plan and code get that advice now (`follow.md`)
+- one note under coefficient alpha contained the answer of a case ("psych gives 0.676"). The AI that writes the code would have seen it. Reworded, and a test looks for this in all methods. It did not matter for the test builds: 41-with was right on new data too
+- `known.md` asked for about 50 repetitions in slow methods, now 20. 46-with took 18 minutes, mostly in checks that ran into the time limit
+- a function that fails a known answer by an error was called "wrong on a test case". Now "failed a test case"
+- 50-without has right numbers but is `failed`, because brms compiles its model for every check and one check ran out of time. A false alarm, and 26 minutes long

@@ -1,0 +1,17 @@
+Package: TraitOmega
+Title: Overall Trait Omega
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Omega for a
+        questionnaire with one overall trait and several subscales, so
+        I can see how much of the total score reflects the overall
+        trait.
+License: GPL-3
+Encoding: UTF-8
+Imports: DMAR, methods
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

@@ -83,6 +83,40 @@ for one. That shows that the fixes work. It is not a new success rate, because t
 requests are the ones the fixes were made for, and some needed more than one round of
 fixes.
 
+## With and without known answers
+
+packsmith now knows ten common methods better: for each it has a definition with the
+choices of the package's author, and
+[test cases with known answers](https://github.com/okanbulut/packsmith/tree/main/data-raw/cases).
+Do they help? One request for each method was built twice, with and without them. The
+requests and the rules for judging were stored before the first build.
+
+| | With | Without |
+|---|---|---|
+| Numbers were right | 9 of 10 | 9 of 10 |
+| Followed the author's choices | 9 of 10 | 5 of 10 |
+| `r tag("matched")` or `r tag("recovered")`, but numbers were off | 0 | 1 |
+| Typical time in minutes (longest) | 3.1 (18) | 3.2 (26) |
+| Typical cost (highest) | $0.08 ($0.19) | $0.07 ($0.17) |
+
+- **The numbers were mostly right either way.** The clearest difference is a Rasch
+  package built without the cases. It used joint maximum likelihood, which spreads the
+  difficulties of ten items 12% too widely, and was labelled `r tag("recovered")`. The
+  one built with them used marginal estimation and was right.
+- **Choices are where the definitions helped.** Without them, packages took the upper and
+  lower 27% without asking, gave no size for differential item functioning, and merged
+  an unused option without a warning.
+- **One package built with the cases does not work**: the explanatory model for rating
+  scales. It was rightly labelled `r tag("failed")`.
+  The same request without them gave right numbers, but was labelled `r tag("failed")`
+  too, because a check was too slow.
+- **The known answers of the first two requests were never tested**, because of a fault in
+  packsmith that is now fixed. Both packages were right on them when tried afterwards.
+
+This comparison is small, with one build each, and it favours the cases: the AI model
+that wrote the requests and judged the packages (Claude) knew them. Every result is in
+[`data-raw/known`](https://github.com/okanbulut/packsmith/tree/main/data-raw/known).
+
 ## Limits
 
 - Forty requests are few, and each was built once. The same request can give another

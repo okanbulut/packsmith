@@ -1,0 +1,17 @@
+Package: DIFLogitScope
+Title: Logistic Regression DIF Analysis
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: Use logistic
+        regression to find items that work differently for two groups,
+        at all ability levels or only at some, and tell me how large
+        each difference is.
+License: GPL-3
+Encoding: UTF-8
+Imports: difR, stats
+Suggests: testthat (>= 3.0.0), sirt
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

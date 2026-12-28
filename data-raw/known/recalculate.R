@@ -159,7 +159,6 @@ recalculate("47-with", {
 })
 recalculate("47-without", {
   r <- quiet(package("fit_rasch")(d$x))
-  print(names(r$items)); print(names(r$persons))
   b <- r$items[["difficulty"]]
   same("difficulty, marginal estimation", b - mean(b), d$difficulty - mean(d$difficulty), 0.05)
   cat("  Spread of the difficulties, compared with marginal estimation:", round(sd(b) / sd(d$difficulty), 3), "times\n")
@@ -198,7 +197,6 @@ recalculate("48-with", {
 recalculate("48-without", {
   grDevices::pdf(NULL)
   r <- quiet(package("fit_plot_score_2pl")(d$x))
-  print(sapply(r[c("item_parameters", "person_scores", "curves")], names))
   items <- as.data.frame(r$item_parameters)
   same("discrimination", items[[grep("^(a|disc)", names(items))[1]]], d$a, 0.01)
   same("difficulty", items[[grep("^(b|diff)", names(items))[1]]], d$b, 0.01)

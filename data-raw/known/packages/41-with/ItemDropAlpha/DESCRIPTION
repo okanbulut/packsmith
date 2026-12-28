@@ -1,0 +1,17 @@
+Package: ItemDropAlpha
+Title: Questionnaire Alpha and Item Deletion
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: I want to know how
+        reliable my questionnaire is, with Cronbach's alpha and what
+        happens to it when I leave out each item. Some people skipped a
+        few questions.
+License: GPL-3
+Encoding: UTF-8
+Imports: psych, stats
+Suggests: testthat (>= 3.0.0), ltm
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0
