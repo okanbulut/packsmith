@@ -1,0 +1,68 @@
+# Checks the test cases themselves: independent correct calculations must agree with
+# the answer of each case, and typical mistakes must not.
+# From the main folder: Rscript data-raw/cases/check.R [methods]
+# Without methods, it runs all of them, and writes checks.csv and README.md.
+folder <- "data-raw/cases"
+wanted <- commandArgs(TRUE)
+files <- list.files(folder, "\\.R$")
+files <- setdiff(files, c("check.R", "readme.R"))
+if (length(wanted)) files <- paste0(wanted, ".R")
+
+quiet <- function(code) {
+  utils::capture.output(out <- suppressMessages(suppressWarnings(code)))
+  out
+}
+
+try_one <- function(case, data, kind, name) {
+  problem <- if (all(is.na(case$truth))) "the case has no answer yet" else ""
+  value <- tryCatch(as.numeric(unlist(quiet(case[[kind]][[name]](data)))), error = function(e) {
+    problem <<- conditionMessage(e)
+    rep(NA_real_, length(case$truth))
+  })
+  if (length(value) != length(case$truth)) {
+    problem <- "another number of values"
+    value <- rep(NA_real_, length(case$truth))
+  }
+  gap <- abs(value - case$truth)
+  # Missing is right only where the answer of the case is missing too.
+  gap[is.na(gap)] <- ifelse(is.na(value) == is.na(case$truth), 0, Inf)[is.na(gap)]
+  off <- max(gap / case$within)
+  expected <- switch(kind, right = off <= 1, wrong = off > 1, undecided = TRUE)
+  data.frame(
+    case = case$name, kind = kind, calculation = name, agrees = off <= 1,
+    as_expected = expected && problem == "", times_the_tolerance = signif(off, 2),
+    problem = problem
+  )
+}
+
+check_method <- function(file) {
+  grDevices::pdf(NULL)
+  method <- eval(parse(file.path(folder, file), encoding = "UTF-8"))
+  do.call(rbind, lapply(method$cases, function(case) {
+    data <- new.env(parent = globalenv())
+    eval(case$data, data)
+    todo <- unlist(lapply(c("right", "wrong", "undecided"), function(kind) {
+      lapply(names(case[[kind]]), function(name) list(kind, name))
+    }), recursive = FALSE)
+    out <- do.call(rbind, lapply(todo, function(x) try_one(case, data, x[[1]], x[[2]])))
+    cbind(method = method$method, out)
+  }))
+}
+
+cores <- if (.Platform$OS.type == "windows") 1 else 3
+checks <- parallel::mclapply(files, check_method, mc.cores = cores, mc.preschedule = FALSE)
+broken <- vapply(checks, inherits, logical(1), "try-error")
+if (any(broken)) stop(files[broken], ": ", unlist(checks[broken]))
+checks <- do.call(rbind, checks)
+
+cat(sprintf(
+  "%-2s %-24s %-9s %-52s %8s x %s\n", ifelse(checks$as_expected, "ok", "XX"),
+  checks$method, checks$kind, checks$calculation, format(checks$times_the_tolerance), checks$problem
+), sep = "")
+bad <- sum(!checks$as_expected)
+cat(nrow(checks), "calculations,", bad, "not as expected\n")
+if (!length(wanted) && !bad) {
+  write.csv(checks, file.path(folder, "checks.csv"), row.names = FALSE)
+  source(file.path(folder, "readme.R"))
+}
+if (bad) quit(status = 1)

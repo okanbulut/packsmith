@@ -46,8 +46,8 @@ The four requests with a problem were then repeated with an improved packsmith:
 - The unidimensionality package tests a one-factor model correctly. Its number of
   factors is the one psych gives, which is still too high in some binary data.
 - **Explanatory models for polytomous responses remain unsolved.** Of five more builds,
-  one gave right numbers for persons and items (`r tag("unverified")`), and none was
-  confirmed. The eirm package already does this job, and two of the plans said so.
+  one agreed with a separate calculation by the same method (`r tag("unverified")`), and
+  none was confirmed. The eirm package already does this job, and two of the plans said so.
 
 ## Thirty requests written for this test
 
