@@ -155,6 +155,21 @@ then repeated the last two requests, with Gemini and with OpenAI:
   packsmith now asks for such a reply only once more.
 - Four builds of requests that the rule was made for do not show how often it helps.
 
+Two safeguards that need no AI came out of this:
+
+- **A failed check with random data is repeated** with up to 20 other samples. If it
+  passes in one of them, chance decides it, so it no longer speaks against the code.
+- **A repair that breaks a known answer is undone.**
+
+We tried them on the packages from these builds. Two of the three false alarms would not
+have happened, and the bad repair would have been undone. The third check asked for
+something that almost no sample gives, so repeating it does not help. Code that was
+really wrong was still found.
+
+We also planted eight small mistakes in two right packages, such as discriminations that
+are 10% too high. **The AI's own checks missed six of the eight. The test cases with known
+answers found all six.** For a method without such cases, a confirming label says less.
+
 ## Limits
 
 - Forty requests are few, and each was built once. The same request can give another

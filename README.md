@@ -70,14 +70,16 @@ the check itself can contain a slip. Its author sees only what the existing func
 returned. It may not be made less strict. A check that
 crashes before comparing anything may be mended further. packsmith also runs each
 check on deliberately wrong numbers: if it still passes, it is reworked or does not
-count. For ten common methods, such as coefficient alpha, Mantel-Haenszel DIF and the
+count. If a check with random data fails, packsmith repeats it with other random data.
+If it then passes, chance decides it: it is reworked with clearer data, or does not
+count for or against the code. For ten common methods, such as coefficient alpha, Mantel-Haenszel DIF and the
 Rasch model, packsmith also brings its own
 [test cases with known answers](https://github.com/okanbulut/packsmith/tree/main/data-raw/cases).
 A package that gets one of them wrong is `failed`, and the label says how many were
 right. Corrections are shown
 before and after, and noted beside the label, as in `matched (a check was
 corrected)`. The author of the code can never change a check, and the code may
-not call the function it is compared with. (The first design had no
+not call the function it is compared with. A repair that breaks a known answer is undone. (The first design had no
 rework. Live tests showed that the checks themselves are sometimes wrong.)
 
 The labels describe tests on small examples. They do not replace your judgement

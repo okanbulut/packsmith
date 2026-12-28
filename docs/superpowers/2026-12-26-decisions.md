@@ -206,4 +206,14 @@ Then the rule "a right method must pass in nearly every sample" went into `rules
 - 45 Gemini: the rule did not help. The first code was right. The plan demanded a change in R squared of at least 0.035 for an item whose true value is 0.031, so right code passes the two checks with 9 and 5 of 20 seeds. The repair then changed the right formula for R squared into a wrong one, which both known answers noticed
 - the next reply broke off three times, before the limit of 15 minutes, and httr2 repeated it without a word. Stopped after 35 minutes. Now a reply that breaks off after more than a tenth of the limit is also asked for only once more
 - four builds of the requests that the rule was made for give no success rate
-- ideas, not done, both without an AI: repeat a failed check with other seeds before the code is repaired, and blame the check if right and wrong depend on the seed; throw away a repair that breaks a known answer that was right before
+- ideas, both without an AI: repeat a failed check with other seeds before the code is repaired, and blame the check if right and wrong depend on the seed; throw away a repair that breaks a known answer that was right before. Both are built, see below
+
+### Two safeguards (28 December 2026)
+
+- `is_chancy()`: a check that failed on a comparison is repeated with all seeds shifted, up to 20 times or 30 seconds. One pass is enough to say that chance decides it. Cases with a known answer, code that stops, and checks without random data are not repeated
+- such a check goes back to its author once, with the instruction to make the data clearer and keep the limits. A wider limit is refused as before. A reworked check that passes is repeated too and may fail once in twenty, so another seed does not help
+- a check that chance still decides counts neither for nor against the code. The label is then `unverified`, or `recovered` if a known answer is right, never `matched`. It causes no repair
+- chance could also hide code that is slightly wrong. Then the label is `unverified` instead of `failed`, which still promises nothing
+- `repair_package()`: a repair that breaks a known answer that was right is undone at once, and the author of the code is told. Before, code bent to a mistaken check could be kept, because the number of problems was the same
+- on the stored packages: the false alarms of 45 (after the rule) and 48 (before it) are gone, that of 45 before the rule stays (passes with 0 of 20 seeds). The first code of both builds of 48 was really wrong and stays `failed`
+- eight planted mistakes (parameters 5 to 70% too large, difficulties shifted by 0.1, scores by 0.3, too narrow a prior): the AI's own checks found two, the known answers the other six. A correlation does not notice a shift or a wrong scale. Idea, not done: test each check with slightly wrong numbers too, not only with very wrong ones, and tell the reader if it is weak

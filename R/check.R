@@ -122,7 +122,7 @@ no_results <- function() {
   data.frame(
     fun = character(), which = character(), passed = integer(), failed = integer(),
     skipped = integer(), message = character(), crash = character(),
-    disagreed = logical(), blind = logical(), seen = character(), reused = character()
+    disagreed = logical(), blind = logical(), chance = logical(), seen = character(), reused = character()
   )
 }
 
@@ -277,7 +277,37 @@ is_blind <- function(file, name, fun, lib) {
   timeout = time_limit()), error = function(e) FALSE)
 }
 
-run_check_files <- function(path, name, lib) {
+# Whether chance decides a check: with other random data it ends differently, although
+# the code is the same. One that failed is suspect as soon as it passes once. One that
+# passed may fail once in twenty samples. A check without random data runs only once more.
+is_chancy <- function(file, name, passed, lib, samples = 20, seconds = time_limit() / 4) {
+  tryCatch(run_child(function(file, name, passed, samples, seconds) {
+    started <- Sys.time()
+    suppressMessages(trace("set.seed", print = FALSE, tracer = quote(
+      if (is.numeric(seed)) seed <- (seed + getOption("packsmith.shift")) %% .Machine$integer.max
+    )))
+    different <- 0
+    for (sample in seq_len(samples)) {
+      options(packsmith.shift = 1000 * sample)
+      suppressWarnings(rm(".Random.seed", envir = globalenv()))
+      out <- testthat::test_file(
+        file, package = name, load_package = "installed", reporter = "silent",
+        stop_on_failure = FALSE
+      )
+      if (!exists(".Random.seed", globalenv(), inherits = FALSE)) break
+      type <- unlist(lapply(out, function(test) lapply(test$results, function(r) class(r)[1])))
+      passes <- all(type %in% c("expectation_success", "expectation_warning"))
+      different <- different + (passes != passed)
+      if (different > passed) return(TRUE)
+      if (difftime(Sys.time(), started, units = "secs") > seconds) break
+    }
+    FALSE
+  }, list(file = file, name = name, passed = passed, samples = samples, seconds = seconds),
+  libpath = c(lib, .libPaths()), timeout = time_limit()), error = function(e) FALSE)
+}
+
+# `doubted` names the check files that were reworked. They must not pass by luck.
+run_check_files <- function(path, name, lib, doubted = character()) {
   dir <- file.path(path, "tests", "testthat")
   files <- list.files(dir, "^test-.*\\.R$")
   if (length(files) == 0) return(no_results())
@@ -377,11 +407,16 @@ run_check_files <- function(path, name, lib) {
         paste0(fun, "()", collapse = " or ")
       )
     }
+    # Wrong numbers can be chance. Code that stops, or a case with a known answer, is not.
+    compared <- !blind && !is_known(which) && !any(nzchar(crash)) && skipped == 0 &&
+      !"expectation_error" %in% type
+    chance <- compared && (failed > 0 || (passed > 0 && file %in% doubted)) &&
+      is_chancy(here, name, failed == 0, lib)
     watched <- if (failed || blind) watch_check(here, path, name, fun, lib)
     data.frame(
       fun = fun, which = which, passed = passed, failed = failed, skipped = skipped,
       message = paste(messages, collapse = "\n"), crash = paste(crash, collapse = "\n"),
-      disagreed = disagreed, blind = blind, seen = watched$seen %||% "",
+      disagreed = disagreed, blind = blind, chance = chance, seen = watched$seen %||% "",
       reused = watched$reused %||% ""
     )
   })
@@ -416,8 +451,9 @@ missing_functions <- function(notes) {
 }
 
 # Document, install and check a package. `approve` is asked first about any
-# risky code. `full = FALSE` leaves out R's own package check.
-run_checks <- function(path, approve = refuse_risky, full = TRUE) {
+# risky code. `full = FALSE` leaves out R's own package check. For `doubted`, see
+# run_check_files().
+run_checks <- function(path, approve = refuse_risky, full = TRUE, doubted = character()) {
   clear_to_run(path, approve)
   out <- list(errors = character(), warnings = character(),
               results = no_results(), ran = FALSE, revised = no_revisions())
@@ -436,7 +472,7 @@ run_checks <- function(path, approve = refuse_risky, full = TRUE) {
   attempt(install_package(path, lib), "Installing the package")
   if (length(out$errors)) return(out)
 
-  results <- attempt(run_check_files(path, name, lib), "Checking the numbers")
+  results <- attempt(run_check_files(path, name, lib, doubted), "Checking the numbers")
   if (!is.null(results)) {
     out$results <- results
     out$ran <- TRUE
@@ -449,17 +485,20 @@ run_checks <- function(path, approve = refuse_risky, full = TRUE) {
   out
 }
 
+# The checks that speak against the code. One that chance decides does not.
+is_problem <- function(tests) tests$failed > 0 & !tests$chance
+
 # One label per planned function. Only a check that ran, passed and was not
-# skipped counts as evidence, and any failure outweighs everything else.
-# One label per function. Every check that was planned must have passed.
+# skipped counts as evidence, and any failure outweighs everything else. A check
+# that chance decides counts neither way. Every check that was planned must have passed.
 label_evidence <- function(plan, results) {
   tests <- results$results
   fun_of <- vapply(plan$checks, function(check) check$fun, "")
   kinds <- vapply(plan$checks, function(check) check$kind, "")
   label <- function(fun) {
     mine <- tests[tests$fun %in% fun, ]
-    if (!results$ran || any(mine$failed > 0)) return("failed")
-    good <- mine$which[mine$passed > 0 & mine$skipped == 0 & !mine$blind]
+    if (!results$ran || any(is_problem(mine))) return("failed")
+    good <- mine$which[mine$passed > 0 & mine$skipped == 0 & !mine$blind & !mine$chance]
     planned <- which(fun_of == fun & kinds != "none")
     if (length(planned) == 0 || !all(as.character(planned) %in% good)) {
       if (any(is_known(good))) "recovered" else "unverified"
@@ -487,6 +526,9 @@ evidence_remarks <- function(plan, labels, corrected, results) {
     paste(c(
       if (fun %in% names(known)) known[[fun]],
       if (good && fun %in% mended) "a check was corrected",
+      if (any(results$results$chance[results$results$fun %in% fun])) {
+        "a check does not count, because chance decides it"
+      },
       if (good && length(unconfirmed(plan, fun))) "not all of it could be checked"
     ), collapse = "; ")
   })
@@ -823,7 +865,7 @@ recheck_once <- function(path, plan, results, rows, chat, approve, full) {
   )
   if (nrow(revised) == 0) return(results)
   revised <- rbind(results$revised, revised)
-  results <- run_checks(path, approve, full)
+  results <- run_checks(path, approve, full, doubted = revised$file)
   results$revised <- revised
   results
 }
@@ -883,6 +925,10 @@ rework_checks <- function(dir, plan, failed, chat) {
         ifelse(crashed, paste0(
           "\n\nThis test has an error in its own code: ", failed$crash
         ), ""),
+        ifelse(failed$chance, paste0(
+          "\n\nWhen this test was repeated with other random data, it sometimes passed and",
+          " sometimes failed, although the package was the same. So chance decides it."
+        ), ""),
         ifelse(nzchar(failed$seen), paste0(
           "\n\nWhen this test ran, ", failed$seen
         ), ""),
@@ -916,14 +962,14 @@ rework_checks <- function(dir, plan, failed, chat) {
 # Compares two outcomes: not running is worst, then errors, failures, warnings.
 is_worse <- function(a, b) {
   trouble <- function(x) {
-    c(!x$ran, length(x$errors), sum(x$results$failed > 0), length(x$warnings))
+    c(!x$ran, length(x$errors), sum(is_problem(x$results)), length(x$warnings))
   }
   change <- trouble(a) - trouble(b)
   any(change != 0) && change[change != 0][1] > 0
 }
 
 problems_as_text <- function(results) {
-  failed <- results$results[results$results$failed > 0, ]
+  failed <- results$results[is_problem(results$results), ]
   # A case with a known answer may stand for several functions.
   failed <- lapply(split(failed, factor(check_file(failed$fun, failed$which), unique(check_file(failed$fun, failed$which)))), function(x) {
     x$fun[1] <- paste0(x$fun, collapse = "(), ")
@@ -944,16 +990,30 @@ problems_as_text <- function(results) {
 
 # Ask for better code until the checks pass, at most `max` times. Its author never
 # touches the checks. But a repair may bring to light that a check has an error of its
-# own, which no code can satisfy. That is a matter for `checker`, as in recheck().
+# own, or depends on chance, which no code can satisfy. That is a matter for `checker`,
+# as in recheck(). A repair that breaks a known answer which was right is undone.
 repair_package <- function(path, plan, results, chat, max = 3,
                            approve = refuse_risky, full = TRUE, checker = NULL) {
   results$repairs <- 0
   revised <- results$revised
   spent <- results$spent
   best <- list(files = read_code(path), results = results)
+  back_to_best <- function() {
+    write_code(path, best$files)
+    write_description(path, plan, imports_of(best$files))
+    clear_to_run(path, approve)
+    document_package(path)
+    best$results
+  }
+  known <- function(results, good) {
+    tests <- results$results[is_known(results$results$which), ]
+    unique(tests$which[if (good) tests$passed > 0 & tests$failed == 0 else tests$failed > 0])
+  }
+  right <- known(results, TRUE)
+  undone <- NULL
   while (results$repairs < max && nzchar(problems_as_text(results))) {
     current <- read_code(path)
-    ask <- prompt("repair.md", problems = problems_as_text(results))
+    ask <- prompt("repair.md", problems = paste(c(problems_as_text(results), undone), collapse = "\n\n"))
     files <- tryCatch(ask_for_code(chat, ask, plan, current, tries = 2, all_uses = TRUE), error = identity)
     repairs <- results$repairs + 1
     if (inherits(files, "error")) {
@@ -964,10 +1024,26 @@ repair_package <- function(path, plan, results, chat, max = 3,
     if (identical(files[names(current)], current)) break
     write_code(path, files)
     write_description(path, plan, imports_of(files))
-    results <- run_checks(path, approve, full)
+    results <- run_checks(path, approve, full, doubted = revised$file)
     results$revised <- revised
     results$spent <- spent
-    broken <- which(results$results$failed > 0 & nzchar(results$results$crash) & !is_spent(results))
+    undone <- NULL
+    lost <- intersect(known(results, FALSE), right)
+    if (length(lost)) {
+      cli::cli_inform(c("!" = "This repair broke a known answer that was right, so it is undone."))
+      broken <- results$results[results$results$which %in% lost, ]
+      undone <- paste0(
+        "Your last change was undone, because it broke this, which was right before:\n",
+        paste(unique(broken$message), collapse = "\n"),
+        "\nThe code is now as it was before that change."
+      )
+      results <- back_to_best()
+      results$repairs <- repairs
+      next
+    }
+    right <- union(right, known(results, TRUE))
+    broken <- which(results$results$failed > 0 & !is_spent(results) &
+                      (nzchar(results$results$crash) | results$results$chance))
     if (!is.null(checker) && length(broken)) {
       results <- recheck(path, plan, results, checker, approve, full, again = broken)
     }
@@ -978,12 +1054,8 @@ repair_package <- function(path, plan, results, chat, max = 3,
     if (mended || !is_worse(results, best$results)) best <- list(files = files, results = results)
   }
   if (is_worse(results, best$results)) {
-    write_code(path, best$files)
-    write_description(path, plan, imports_of(best$files))
-    clear_to_run(path, approve)
-    document_package(path)
     repairs <- results$repairs
-    results <- best$results
+    results <- back_to_best()
     results$repairs <- repairs
   }
   results

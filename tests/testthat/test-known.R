@@ -329,3 +329,41 @@ test_that("the package's own functions may be called with its name in front", {
   expect_equal(results$passed, 1)
   expect_false(results$blind)
 })
+
+test_that("a repair that breaks a known answer is undone", {
+  wanted <- list("test-average-1.R" = c(
+    'test_that("mistaken", {', "  base::mean(1)", "  expect_equal(average(c(4, 4)), 77)", "})"
+  ))
+  toy <- known_package(average(), "list(mean = average(x))", checks = wanted)
+  before <- read_code(toy$path)
+  results <- run_checks(toy$path, full = FALSE)
+  bent <- function(i) code_reply(c("#' Average", "#' @param x Scores.", "#' @return One number.",
+    "#' @export", average(paste("76 +", i))), "average")
+
+  # The bent code satisfies the check, so there are as many problems as before.
+  chat <- fake_chat(list(bent(1), list(functions = list())))
+  expect_message(
+    repaired <- repair_package(toy$path, toy$plan, results, chat, full = FALSE), "undone"
+  )
+  expect_equal(read_code(toy$path), before)
+  expect_match(chat$log$prompts[2], "undone.*mean of the scores should be 3.*but is 77")
+  expect_equal(label_evidence(toy$plan, repaired)[["average"]], "failed")
+  expect_equal(known_remarks(repaired)[["average"]], "right on a test case with a known answer")
+
+  chat <- fake_chat(list(bent(1), bent(2), bent(3)))
+  repaired <- suppressMessages(repair_package(toy$path, toy$plan, results, chat, full = FALSE))
+  expect_length(chat$log$prompts, 3)
+  expect_equal(repaired$repairs, 3)
+  expect_equal(read_code(toy$path), before)
+})
+
+test_that("a repair may still change a known answer that was wrong", {
+  toy <- known_package(average("2"), "list(mean = average(x))")
+  results <- run_checks(toy$path, full = FALSE)
+  reply <- function(body) code_reply(c("#' Average", "#' @param x Scores.", "#' @return One number.",
+    "#' @export", average(body)), "average")
+  chat <- fake_chat(list(reply("5"), reply("sum(x) / length(x)")))
+  repaired <- repair_package(toy$path, toy$plan, results, chat, full = FALSE)
+  expect_equal(label_evidence(toy$plan, repaired)[["average"]], "recovered")
+  expect_equal(repaired$repairs, 2)
+})

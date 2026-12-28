@@ -735,3 +735,92 @@ test_that("a repair may consist of a helper on its own", {
   expect_match(now$average, "average <- function(x) {\n  middle(x)\n}", fixed = TRUE)
   expect_match(now$average, "other <- function(x) x", fixed = TRUE)
 })
+
+# ---- Checks that depend on chance --------------------------------------------
+
+# The mean of 100 random numbers is off by more than 0.05 in six samples of ten.
+by_chance <- function(seed, size = 100, off = 0.05) c(
+  'test_that("the mean is recovered", {', sprintf("  set.seed(%d)", seed),
+  sprintf("  scores <- rnorm(%d)", size), "  base::mean(scores)",
+  sprintf("  expect_lt(abs(average(scores)), %s)", off), "})"
+)
+unlucky <- by_chance(1)
+
+test_that("a check that chance decides counts neither for nor against the code", {
+  toy <- local_toy_package(right, list("test-average-1.R" = unlucky))
+  results <- run_checks(toy$path, full = FALSE)
+  expect_equal(results$results$failed, 1)
+  expect_true(results$results$chance)
+  labels <- label_evidence(toy$plan, results)
+  expect_equal(labels, c(average = "unverified"))
+  expect_equal(problems_as_text(results), "")
+  expect_equal(evidence_remarks(toy$plan, labels, no_revisions(), results),
+               list(average = "a check does not count, because chance decides it"))
+})
+
+test_that("wrong code that fails with any random data is still wrong", {
+  toy <- local_toy_package("average <- function(x) sum(x) / length(x) + 1",
+                           list("test-average-1.R" = by_chance(1, 10000)))
+  results <- run_checks(toy$path, full = FALSE)
+  expect_false(results$results$chance)
+  expect_equal(label_evidence(toy$plan, results), c(average = "failed"))
+  expect_match(problems_as_text(results), "the mean is recovered")
+})
+
+test_that("code that stops with some data is at fault itself", {
+  toy <- local_toy_package("average <- function(x) if (sum(x) / length(x) < 0.05) 0 else stop('No.')",
+                           list("test-average-1.R" = by_chance(1)))
+  results <- run_checks(toy$path, full = FALSE)
+  expect_equal(results$results$failed, 1)
+  expect_false(results$results$chance)
+})
+
+test_that("only a check with random data is repeated", {
+  counted <- withr::local_tempfile()
+  runs <- function(line) {
+    unlink(counted)
+    toy <- local_toy_package(right)
+    file <- withr::local_tempfile(pattern = "test-", fileext = ".R")
+    writeLines(c('test_that("x", {', line, sprintf("  cat('run\\n', file = '%s', append = TRUE)", plain_path(counted)),
+                 "  expect_equal(1, 2)", "})"), file)
+    lib <- withr::local_tempdir()
+    document_package(toy$path)
+    install_package(toy$path, lib)
+    expect_false(is_chancy(file, "toypkg", FALSE, lib))
+    length(readLines(counted))
+  }
+  expect_equal(runs("  average(1)"), 1)
+  expect_equal(runs("  average(rnorm(1))"), 20)
+})
+
+test_that("a check that chance decides may ask with clearer data", {
+  toy <- local_toy_package(right, list("test-average-1.R" = unlucky))
+  results <- run_checks(toy$path, full = FALSE)
+  chat <- fake_chat(list(recheck_reply(by_chance(1, 10000), "Too few scores.")))
+  results <- recheck(toy$path, toy$plan, results, chat, full = FALSE)
+  expect_match(chat$log$prompts, "with other random data")
+  expect_equal(label_evidence(toy$plan, results), c(average = "matched"))
+  expect_false(results$results$chance)
+})
+
+test_that("a lucky seed or a wider limit does not mend a check that chance decides", {
+  for (change in list(by_chance(2), by_chance(1, off = 0.5))) {
+    toy <- local_toy_package(right, list("test-average-1.R" = unlucky))
+    results <- run_checks(toy$path, full = FALSE)
+    results <- recheck(toy$path, toy$plan, results, fake_chat(list(recheck_reply(change))), full = FALSE)
+    expect_true(results$results$chance)
+    expect_equal(label_evidence(toy$plan, results), c(average = "unverified"))
+  }
+})
+
+test_that("nothing is repaired because of a check that chance decides", {
+  local_home()
+  toy <- local_toy_package(right, list("test-average-1.R" = unlucky))
+  before <- read_code(toy$path)
+  done <- suppressMessages(finish_build(
+    toy$plan, fake_chat(list(list(files = list()))), fake_chat(list()), toy$path, refuse_risky
+  ))
+  expect_equal(done$evidence, c(average = "unverified"))
+  expect_match(done$remarks$average, "chance decides it")
+  expect_equal(read_code(toy$path), before)
+})

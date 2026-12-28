@@ -25,6 +25,12 @@ in `mistake`, in one plain sentence, and give the complete corrected code. Corre
 only the mistake: keep every other test and expectation exactly as it is. If the
 tests are right, return no files.
 
+A test that chance decides has a definite mistake too: it asks for more than a right
+method reaches in every sample. Work out what a right method gives, and how far that
+varies by chance. Then make the data clearer, with more people, more items or larger
+effects, until a right method passes in nearly every sample and a wrong one does not.
+Keep the limits. Another seed corrects nothing: the test will be repeated with others.
+
 An error in a test's own code is a definite mistake, usually in how it reads the
 result of an existing function. Below such a test you find what the existing functions
 returned when it called them. Trust that more than the help. Of the package's own

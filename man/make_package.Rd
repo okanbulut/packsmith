@@ -42,14 +42,17 @@ Every check in the plan must pass for \code{matched} or \code{recovered}. The ch
 written by a separate AI conversation that never sees the code. If one
 disagrees with the code, it is reworked once without showing what the code
 returned, and it may not be made less strict. One that crashes before comparing
-anything may be mended up to three times. Corrections are shown, and noted
+anything may be mended up to three times. If a check with random data fails, it is
+repeated with other random data. One that chance decides does not count, unless it
+can be reworked with clearer data. Corrections are shown, and noted
 beside the label. Labels describe tests on small examples. They are not a
 substitute for your own judgement about the method.
 
 For ten common methods, such as coefficient alpha, Mantel-Haenszel DIF and the
 Rasch model, packsmith brings its own definitions and test cases with known
 answers. The definitions guide the plan unless you ask for something else. If the
-finished package gets one of the answers wrong, its label is \code{failed}. To build
+finished package gets one of the answers wrong, its label is \code{failed}. A repair that
+breaks a right answer is undone. To build
 without them, set \code{options(packsmith.cases = FALSE)}.
 
 Code that deletes or writes files, runs system commands or uses the internet is
