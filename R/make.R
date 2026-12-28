@@ -80,7 +80,21 @@ make_package <- function(description, chat = NULL, ask = interactive()) {
 
   coder <- fresh_chat(chat)
   cli::cli_inform(c(">" = "Writing the code"))
-  path <- write_package(plan, coder, draft_dir())
+  path <- tryCatch(
+    write_package(plan, coder, draft_dir()), packsmith_objection = identity
+  )
+  if (inherits(path, "packsmith_objection")) {
+    cli::cli_inform(c("!" = "The AI cannot write this as planned, so packsmith plans again.
+                             It says: {path$reason}"))
+    plan <- plan_around(plan, path$reason, chat, con, ask)
+    if (is.null(plan)) {
+      cli::cli_inform("Cancelled. Nothing was built.")
+      return(invisible(NULL))
+    }
+    coder <- fresh_chat(chat)
+    cli::cli_inform(c(">" = "Writing the code"))
+    path <- write_package(plan, coder, draft_dir())
+  }
   plan <- without_unused(plan, read_code(path))
   cli::cli_inform(c(">" = "Writing checks for the numbers, without looking at the code"))
   plan <- write_checks(plan, chat, path)
@@ -214,6 +228,20 @@ agree_on_plan <- function(description, chat, con, ask, old = NULL) {
       description, "\n\nChange to the plan: ", read_answer("What should change?")
     )
   }
+}
+
+# Plan again, knowing why the author of the code could not follow the first plan.
+plan_around <- function(plan, reason, chat, con, ask) {
+  uses <- planned_uses(plan)
+  note <- paste0(
+    "\n\nAn earlier plan", if (length(uses)) paste0(", which reused ", toString(uses), ","),
+    " could not be carried out. The author of its code said: ", reason,
+    "\nPlan it so that this cannot happen: for example, name the model that a reused",
+    " function really fits, reuse another one, or have the calculation written."
+  )
+  plan <- agree_on_plan(paste0(plan$description, note), chat, con, ask)
+  if (!is.null(plan)) plan$description <- sub(note, "", plan$description, fixed = TRUE)
+  plan
 }
 
 get_missing <- function(packages, ask) {

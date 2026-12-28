@@ -233,6 +233,23 @@ replace_function <- function(code, name, new) {
   NULL
 }
 
+# An author who sees that the plan cannot work says so in a comment, where the code
+# should be. Asking for the same again does not help, but another plan may.
+heed_objection <- function(files) {
+  said <- Filter(function(code) {
+    parsed <- tryCatch(parse(text = code), error = function(e) NULL)
+    !is.null(parsed) && length(parsed) == 0 && grepl("#", code)
+  }, files)
+  if (length(said) == 0) return(invisible())
+  lines <- unlist(strsplit(unlist(said), "\n", fixed = TRUE))
+  reason <- trimws(paste(trimws(sub("^\\s*#+'?", "", lines)), collapse = " "))
+  shown <- gsub("}", "}}", gsub("{", "{{", reason, fixed = TRUE), fixed = TRUE)
+  cli::cli_abort(c(
+    "The AI says that it cannot write this package as planned.", x = shown,
+    i = "Try again, or say in more detail which method or packages to use."
+  ), class = "packsmith_objection", reason = reason, call = NULL)
+}
+
 # In the end, code that does its job without a function that the plan wanted to
 # reuse is accepted, unless the person asked for that package. The numbers are
 # checked all the same.
@@ -244,6 +261,7 @@ ask_for_code <- function(chat, ask, plan, current = list(), tries = 3, all_uses 
     read = function(reply) {
       files <- lapply(reply$functions, function(f) strip_fences(f$code))
       names(files) <- sub("\\(.*", "", vapply(reply$functions, function(f) f$name, ""))
+      if (length(current) == 0) heed_objection(files)
       now <- replace_all(current, files[names(files) %in% planned])
       # A helper may come on its own. It stands in the file of the function it helps.
       for (helper in setdiff(names(files), planned)) {

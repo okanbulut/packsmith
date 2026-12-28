@@ -141,6 +141,32 @@ test_that("a function that a new package does not offer leads to another plan", 
   expect_length(asked$questions, 3)
 })
 
+test_that("an author who says that the plan cannot work is heard", {
+  local_home(full = TRUE)
+  no_code <- code_reply(c("# The help does not say which {mean} this", "# function calculates."), "average")
+  chat <- fake_chat(list(
+    look_reply("mean"), average_plan(), no_code,
+    look_reply("mean"), average_plan(), average_code(), average_checks()
+  ))
+  said <- testthat::capture_messages(utils::capture.output(
+    path <- make_package("Average scores", chat = chat, ask = FALSE)
+  ))
+  reason <- "The help does not say which {mean} this function calculates."
+  expect_match(gsub("\\s+", " ", paste(said, collapse = "")), reason, fixed = TRUE)
+  expect_match(chat$log$prompts[4], reason, fixed = TRUE)
+  expect_equal(my_packages()$evidence, "average: matched")
+  # The reason is not part of what the researcher asked for.
+  expect_equal(saved_plan(path)$description, "Average scores")
+  drop_package("toypkg")
+
+  # Planning again helps once at most. Then the person hears the reason.
+  chat <- fake_chat(rep(list(look_reply("mean"), average_plan(), no_code), 2))
+  expect_error(
+    quietly(make_package("Average scores", chat = chat, ask = FALSE)), "does not say which"
+  )
+  expect_length(chat$log$replies, 0)
+})
+
 test_that("a package that cannot be installed leads to another plan", {
   local_home()
   con <- kb_open()
