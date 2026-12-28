@@ -10,6 +10,7 @@ on:
       - "R/**"
       - "man/**"
       - "vignettes/**"
+      - "data-raw/*/results.csv"
       - "pkgdown/**"
       - "inst/extdata/methods.csv"
       - "_pkgdown.yml"
