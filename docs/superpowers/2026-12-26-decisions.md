@@ -147,10 +147,10 @@ The author wrote ten requests, stored word for word as numbers 31 to 40 of `data
 
 `data-raw/cases` holds a first draft of test cases with known answers. The author answered the 14 open questions; `README.md` there lists the answers under each method. What the answers changed:
 
-- alpha with missing answers uses every pair of answers, as psych does. The author said only that people should not be left out by default; pairs are my reading of that. ltm::cronbach.alpha(na.rm = TRUE) takes the variance of the total from complete cases only, so it counts as a mistake here
+- alpha with missing answers uses every pair of answers, as psych does. The author said only that people should not be left out by default; pairs were my reading of that, and the author confirmed it. ltm::cronbach.alpha(na.rm = TRUE) takes the variance of the total from complete cases only, so it counts as a mistake here
 - the share of people in the upper and lower groups has no default. A package has to ask
 - size of DIF by the limits of Jodoin and Gierl
-- "marginal reliability" in the answer to question 9 was read as marginal estimation of the Rasch model
+- "marginal reliability" in the answer to question 9 was read as marginal estimation of the Rasch model. The author confirmed it
 - categories that nobody chose are renumbered, with a warning. A case can now ask for a warning, and the right numbers without it are a mistake
 - pairs of neighbouring categories in a logistic mixed model are an approximation that has to be named. It has a case of its own
 

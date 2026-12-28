@@ -38,7 +38,7 @@ How each package is judged, on new data that is not in the test cases:
   `by_function` lists them all, `known_answers` says how the test cases went, and
   `numbers` and `authors_choices` are judged by the rules above.
 - `packages/`: the code and checks of the packages, as packsmith built them. The files
-  of 50-with are not here yet: the author will look at them first.
+  of 50-with are left out, as the author of packsmith decided.
 - `fresh.R` makes the new data and the right numbers, `recalculate.R` compares the
   packages with them. Run it from the main folder.
 
