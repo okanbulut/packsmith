@@ -169,6 +169,7 @@ test_that("checks come from the plan alone and are saved per function", {
     c("test-average-1.R", "test-average-missing.R")
   )
   expect_false(any(grepl("SECRET_CODE", chat$log$prompts)))
+  expect_match(chat$log$prompts[1], "in nearly every sample")
   expect_false(chat$log$conversation[1] == 1L)
 })
 

@@ -197,4 +197,13 @@ Two more builds with the fix, for at most 2 dollars. Cost: 1.34, no reply was cu
 - both `failed` are false alarms. The check for 45 wants eight fair items to have p >= 0.05 all at once: chance prevents that in 34% of samples. The check for 48 wants a correlation of 0.90 with the true ability: a right method stays below that in 88% of samples from a similar test
 - about two thirds of the output for request 45 went into reworking and repairing after the unfair check
 - replies took up to 567 seconds, for 42,000 tokens. At that speed the longest reply that Gemini allows (65,536 tokens) needs almost 15 minutes, so the limit is now 15
-- idea, not done: tell the author of checks that a right method must pass almost always, and what chance does to many tests at once
+
+Then the rule "a right method must pass in nearly every sample" went into `rules.md` (plan) and `checks.md` (checks), and requests 45 and 48 were built again with Gemini and OpenAI, for at most 2 dollars. Cost: 1.08 counted, plus at most 0.82 for three replies that broke off.
+
+- 45 OpenAI: `matched`, 4.6 minutes, $0.10. 48 OpenAI: all three `recovered`, 5.0 minutes, $0.13. 48 Gemini: one `matched`, two `recovered`, 10.4 minutes, $0.33. All numbers agree with a new calculation, for 48 also with 10% missing answers. No false alarm. Each check with simulated data passes with 20 of 20 other seeds
+- in both builds of 48 the first code had a real mistake (coefficients read in the wrong order, or not found). The checks caught it and the repair was right
+- the same test on the packages from before the rule: the unfair checks passed with 0 of 20 (45) and 0 of 7 (48) other seeds
+- 45 Gemini: the rule did not help. The first code was right. The plan demanded a change in R squared of at least 0.035 for an item whose true value is 0.031, so right code passes the two checks with 9 and 5 of 20 seeds. The repair then changed the right formula for R squared into a wrong one, which both known answers noticed
+- the next reply broke off three times, before the limit of 15 minutes, and httr2 repeated it without a word. Stopped after 35 minutes. Now a reply that breaks off after more than a tenth of the limit is also asked for only once more
+- four builds of the requests that the rule was made for give no success rate
+- ideas, not done, both without an AI: repeat a failed check with other seeds before the code is repaired, and blame the check if right and wrong depend on the seed; throw away a repair that breaks a known answer that was right before

@@ -45,6 +45,12 @@
   Check the very thing that was asked for, not only a simpler case of it. If a model is
   to explain responses by characteristics of persons and of items, simulate data with a
   known effect of each, and confirm that both are found.
+  Demand only what a right method reaches in nearly every sample, and a wrong one does
+  not. Name no limit, such as a smallest correlation or a largest error, that you have
+  not worked out from the size of the sample and the length of the test: estimated
+  scores correlate with the true ones only as highly as the square root of their
+  reliability. Of many significance tests, some are significant by chance alone, so do
+  not demand that none is. Demand a small effect, or that few are.
   Do not promise exact agreement in `description`: existing functions round their
   results, and two programs stop their search at slightly different points.
 - Write descriptions in plain English for a researcher, not a programmer.

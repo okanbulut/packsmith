@@ -85,14 +85,18 @@ explain_refusal <- function(e) {
   stop(e)
 }
 
-# One request to the AI. If it takes longer than the limit, httr2 would repeat it from
-# the start, several times and without a word. This stops it instead.
+# One request to the AI. If it takes longer than the limit, or the connection breaks,
+# httr2 repeats it from the start, several times and without a word. That is fine for a
+# quick problem. After a tenth of the limit, a reply was probably being written, and
+# paid for, so this stops it instead.
 ask_once <- function(chat, ask, type) {
   limit <- getOption("ellmer_timeout_s")
   started <- Sys.time()
   too_slow <- function(e) {
-    if (as.numeric(difftime(Sys.time(), started, units = "secs")) >= limit) {
-      stop(errorCondition("The time limit was reached.", class = "packsmith_unfinished"))
+    passed <- as.numeric(difftime(Sys.time(), started, units = "secs"))
+    if (passed >= limit / 10) {
+      why <- if (passed >= limit) "The time limit was reached." else "The connection broke off."
+      stop(errorCondition(why, class = "packsmith_unfinished"))
     }
     started <<- Sys.time()
   }

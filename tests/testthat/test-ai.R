@@ -127,6 +127,22 @@ test_that("a reply that takes too long is asked for only once more", {
   expect_length(chat$log$prompts, 2)
 })
 
+test_that("a reply that breaks off after a long time counts as unfinished too", {
+  withr::local_options(packsmith.wait = 0, ellmer_timeout_s = 0.4)
+  broken <- function() {
+    Sys.sleep(0.2)
+    httr2_repeats()
+    "never reached"
+  }
+  chat <- fake_chat(list(broken, "fine"))
+  expect_message(reply <- ask_ai(chat, "hello", type = NULL), "Trying once more")
+  expect_equal(reply, "fine")
+
+  chat <- fake_chat(rep(list(broken), 9))
+  expect_error(suppressMessages(ask_ai(chat, "hello", type = NULL)), "did not finish.*broke off")
+  expect_length(chat$log$prompts, 2)
+})
+
 test_that("a quick problem that httr2 repeats by itself is left to httr2", {
   withr::local_options(ellmer_timeout_s = 60)
   chat <- fake_chat(list(function() {

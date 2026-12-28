@@ -39,6 +39,14 @@ Rules:
     worked out by hand, and show the working in a comment. A quantity calculated from
     estimates, such as information or a score, may be compared closely only with the
     formula at those same estimates, not at the true values.
+  - A right method must pass in nearly every sample, whatever the seed. Work out how
+    far its result varies by chance, and allow about four standard errors. Use enough
+    data that a wrong method still fails. Of many significance tests at the 5% level, one
+    in twenty is significant by chance: never expect that none is, or that all p-values
+    are large. Test the size of the effects, or that few are significant. Estimated scores
+    correlate with the true ones only as highly as the square root of their reliability.
+    If a numbered check asks for more than a right method can give, use a limit that it
+    can keep to, and say so in a comment.
 - `missing`: give one entry for each of these functions: {{functions}}. Put `NA` in the data
   and test that the function treats it exactly as the plan says.
 - Call the package's own functions by name, without `library()`. Call everything

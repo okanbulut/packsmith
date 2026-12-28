@@ -119,8 +119,8 @@ that wrote the requests and judged the packages (Claude) knew them. Every result
 
 ## First builds with Gemini
 
-All builds above used OpenAI. With Gemini 3.8 Flash we have finished three so far, for
-the requests about item analysis, logistic regression for differential item functioning,
+All builds above used OpenAI. With Gemini 3.8 Flash we first finished three, for the
+requests about item analysis, logistic regression for differential item functioning,
 and the two-parameter logistic model.
 
 | | Item analysis | Logistic regression | Two-parameter model |
@@ -135,8 +135,25 @@ and the two-parameter logistic model.
   without a difference, which chance alone prevents in a third of all samples.
 - **Most of the time and cost went into these false alarms**, because Gemini tried to
   repair code that had no mistake.
-- **One build before these got stuck** and was stopped after 19 minutes, because
-  packsmith gave a reply only five minutes and then started over. That is fixed.
+
+packsmith now tells the AI that right code must pass a check in nearly every sample. We
+then repeated the last two requests, with Gemini and with OpenAI:
+
+| | Logistic regression, OpenAI | Two-parameter model, OpenAI | Two-parameter model, Gemini | Logistic regression, Gemini |
+|---|---|---|---|---|
+| Numbers were right | yes | yes | yes | stopped |
+| Label | `r tag("matched")` | `r tag("recovered")` | `r tag("matched")` and `r tag("recovered")` | none |
+| Minutes | 5 | 5 | 10 | 35 |
+| Cost | $0.10 | $0.13 | $0.33 | $0.52 to $1.34 |
+
+- **The three finished packages had no false alarm.** Their checks also passed with 20
+  other samples each.
+- **The rule did not help in the fourth build.** Gemini again demanded a larger effect than
+  its own example gives, and then broke right code while repairing it. The test cases
+  with known answers noticed that.
+- **The connection then broke three times** during long replies, and we stopped the build.
+  packsmith now asks for such a reply only once more.
+- Four builds of requests that the rule was made for do not show how often it helps.
 
 ## Limits
 

@@ -60,7 +60,8 @@ make_package("Describe what you need here")
   `change` or `cancel`.
 - With OpenAI, a package typically takes 2 to 4 minutes. The slowest so far took 30.
 - Gemini takes longer and costs more: 7 to 25 minutes and $0.26 to $0.67 for the first
-  three packages, at the prices of December 2026. A single reply can take 10 minutes.
+  four packages, at the prices of December 2026. A single reply can take 10 minutes. We
+  stopped one more build after 35 minutes, because its replies kept breaking off.
 
 If you saved more than one key, say which model to use. The names are `"openai"`,
 `"anthropic"` and `"google_gemini"`:

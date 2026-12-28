@@ -19,6 +19,11 @@ test_that("a sound plan is accepted, and the AI saw what the knowledge base foun
   expect_match(got$log$prompts[2], "careless::longstring", fixed = TRUE)
 })
 
+test_that("the plan may only demand what a right method reaches", {
+  got <- ask(plan_reply(), con = local_toy_kb())
+  expect_match(got$log$prompts[2], "in nearly every sample")
+})
+
 test_that("a reused function that does not exist is sent back, then refused", {
   con <- local_toy_kb()
   bad <- with_function(uses = list("careless::made_up"))
