@@ -1,0 +1,15 @@
+Package: itemgensim
+Title: Item Response Simulation
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: A function that
+        simulates item responses based on a given IRT model.
+License: GPL-3
+Encoding: UTF-8
+Imports: irtQ
+Suggests: testthat (>= 3.0.0), psychotools
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

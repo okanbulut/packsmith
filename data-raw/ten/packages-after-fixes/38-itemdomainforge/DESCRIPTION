@@ -1,0 +1,16 @@
+Package: itemdomainforge
+Title: Domain-Based Survey Item Generation
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: A package to
+        generate survey items automatically based on a user defined
+        domain.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Imports: glue
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

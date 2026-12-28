@@ -1,0 +1,16 @@
+Package: ShortAnswerForge
+Title: Short Answer Scoring and Accuracy
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: A set of functions
+        for performing automated scoring of short answer items and
+        evaluating scoring accuracy.
+License: GPL-3
+Encoding: UTF-8
+Imports: e1071, methods, psych, quanteda, stats
+Suggests: testthat (>= 3.0.0), irr
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

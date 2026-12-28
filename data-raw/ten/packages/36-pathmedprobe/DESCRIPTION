@@ -1,0 +1,16 @@
+Package: pathmedprobe
+Title: Path Mediation and Moderation
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: A package to run
+        path models and report moderating and meditation results with
+        bootstrapping.
+License: GPL-3
+Encoding: UTF-8
+Imports: manymome, stats, utils
+Suggests: testthat (>= 3.0.0), psych
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

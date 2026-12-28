@@ -1,0 +1,18 @@
+Package: seqprocessmap
+Title: Sequential Process Patterns
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: A package to model
+        sequential process data Question: What would you like to learn
+        from the sequential process data—for example, common action
+        patterns, transitions between actions, or their relationship to
+        test performance? Answer: Whatever is most common.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Imports: markovchain, methods
+Suggests: testthat (>= 3.0.0), TraMineR
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

@@ -1,0 +1,15 @@
+Package: ItemTidyKit
+Title: Item Response Data Cleaning
+Version: 0.0.1
+Authors@R: person(given = "Package",
+           family = "Author",
+           role = c("aut", "cre"),
+           email = "you@example.org")
+Description: Built with packsmith from this request: A set of functions
+        to perform data cleaning on item response data.
+License: GPL-3
+Encoding: UTF-8
+Imports: careless, naniar, psych
+Suggests: testthat (>= 3.0.0), mirt
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0
