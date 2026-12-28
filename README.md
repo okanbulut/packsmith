@@ -4,7 +4,9 @@ Describe the analysis you need in plain language and get a tested R package,
 built on what psychometric packages on CRAN already do. Keep it if it is useful,
 drop it if not.
 
-> This is an early version. The website is <https://www.okanbulut.com/packsmith/>.
+> This is an early version, and you can
+> [help test it](https://www.okanbulut.com/packsmith/articles/testers.html). The website
+> is <https://www.okanbulut.com/packsmith/>.
 
 ## Start
 

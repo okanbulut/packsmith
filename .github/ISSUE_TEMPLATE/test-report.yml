@@ -1,0 +1,93 @@
+name: Test report
+description: Tell us how one request went. Reports of failures help just as much.
+title: "Test: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing packsmith! Please use one form per request. The
+        [guide for testers](https://www.okanbulut.com/packsmith/articles/testers.html)
+        explains the steps.
+
+        **Everything here is public.** Leave out confidential data, API keys, and names
+        in folder paths.
+  - type: dropdown
+    id: result
+    attributes:
+      label: How far did you get?
+      options:
+        - I got a package
+        - packsmith stopped without a package
+        - I cancelled, because the plan was not what I wanted
+        - I could not install packsmith or set it up
+    validations:
+      required: true
+  - type: textarea
+    id: request
+    attributes:
+      label: What did you ask for?
+      description: Your request, word for word, and anything you changed about the plan.
+  - type: textarea
+    id: output
+    attributes:
+      label: What did packsmith print?
+      description: Copy everything from your request to the end, including the plan, the labels and any errors.
+      render: text
+  - type: dropdown
+    id: numbers
+    attributes:
+      label: Were the numbers right?
+      options:
+        - Yes, all that I checked
+        - Some were wrong
+        - I am not sure
+        - I did not check them
+        - There was nothing to check
+    validations:
+      required: true
+  - type: textarea
+    id: checked
+    attributes:
+      label: How did you check them?
+      description: For example, the same analysis in other software. If something was wrong, what did you expect, and what did you get?
+  - type: textarea
+    id: opinion
+    attributes:
+      label: Would you use this package in your work?
+      description: Why, or why not? Was anything confusing, missing or slow?
+  - type: dropdown
+    id: computer
+    attributes:
+      label: Your computer
+      options:
+        - Windows
+        - Mac
+        - Linux
+    validations:
+      required: true
+  - type: dropdown
+    id: model
+    attributes:
+      label: AI model
+      options:
+        - OpenAI (ChatGPT)
+        - Anthropic (Claude)
+        - Google (Gemini)
+        - Another one, named below
+        - None yet
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: |
+        The line that this prints in R. If you chose a model yourself, add its name.
+        `cat(R.version.string, "| packsmith", packageDescription("packsmith")$GithubSHA1)`
+  - type: checkboxes
+    id: public
+    attributes:
+      label: Before you send it
+      options:
+        - label: This report contains no confidential data and no API keys. My request may become one of packsmith's public test requests.
+          required: true

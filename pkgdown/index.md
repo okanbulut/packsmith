@@ -73,4 +73,7 @@ remotes::install_github("okanbulut/packsmith")
 
 [Get started](articles/start.html) takes you from there to your first package.
 Building the knowledge base is free. Making a package needs an AI model and cost
-3 to 15 cents in our tests.
+3 to 19 cents in our tests.
+
+This is an early version. [Help test it](articles/testers.html) with a request of
+your own.
