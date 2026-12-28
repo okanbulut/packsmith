@@ -59,8 +59,8 @@ make_package("Describe what you need here")
 - packsmith shows a plan before it builds anything. Read it, and answer `yes`,
   `change` or `cancel`.
 - With OpenAI, a package typically takes 2 to 4 minutes. The slowest so far took 30.
-- Gemini can take longer and cost more. We have finished only one package with it so
-  far: 7 minutes and $0.26.
+- Gemini takes longer and costs more: 7 to 25 minutes and $0.26 to $0.67 for the first
+  three packages, at the prices of December 2026. A single reply can take 10 minutes.
 
 If you saved more than one key, say which model to use. The names are `"openai"`,
 `"anthropic"` and `"google_gemini"`:

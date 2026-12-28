@@ -63,7 +63,7 @@ allow_time <- function(chat) {
   url <- tryCatch(attr(chat$get_provider(), "base_url"), error = function(e) NULL)
   local <- grepl("^https?://(localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|\\[::1\\])([:/]|$)", url %||% "")
   limit <- getOption("ellmer_timeout_s")
-  options(ellmer_timeout_s = limit %||% if (local) 3600 else 600)
+  options(ellmer_timeout_s = limit %||% if (local) 3600 else 900)
 }
 
 # Say what to do about the two problems that other models and services often have.
@@ -130,7 +130,7 @@ ask_ai <- function(chat, ask, type) {
           "The AI did not finish its reply, twice in a row.", conditionMessage(reply),
           i = "Ask again, describe a smaller package, or choose another model.",
           i = "If the time was too short, allow more seconds with
-               {.code options(ellmer_timeout_s = 1200)}."
+               {.code options(ellmer_timeout_s = 1800)}."
         )
       }
       cli::cli_inform(c("!" = "The AI did not finish its reply. Trying once more."))

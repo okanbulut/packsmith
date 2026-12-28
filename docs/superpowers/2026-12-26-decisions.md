@@ -187,5 +187,14 @@ Two builds with Gemini 3.8 Flash, for at most 2 dollars, before colleagues test 
 - request 43 (item analysis): `recovered`, both known answers right, 7.3 minutes, $0.26. The numbers agree with a new calculation on new data
 - request 45 (logistic regression DIF): the numbers agree with a new calculation, but the build was stopped after 19 minutes. One of Gemini's own checks expected an effect of at least 0.035 where its example gives 0.0333. Asked to repair correct code, Gemini did not finish a reply within five minutes, three times
 - cause: Gemini sometimes thinks for tens of thousands of tokens. The reply was cut off by ellmer's limit of five minutes and repeated from the start, up to 12 times, each time paid for and without a word to the person
-- now one reply may take 10 minutes, and one that is not finished, or cut off for its length, is asked for only once more. Then packsmith stops and says what to do. Tested with fakes and, through ellmer, with a stand-in for Google's service on this computer. Not yet tried with Gemini itself
+- now one reply may take 15 minutes (first 10, see below), and one that is not finished, or cut off for its length, is asked for only once more. Then packsmith stops and says what to do. Tested with fakes and, through ellmer, with a stand-in for Google's service on this computer. 
 - cost of the second build: 11 cents counted, plus up to 75 cents for the replies that were cut off, which packsmith cannot see
+
+Two more builds with the fix, for at most 2 dollars. Cost: 1.34, no reply was cut off.
+
+- request 45 again: numbers right, both known answers right, but `failed`. 24.5 minutes, $0.67
+- request 48 (two-parameter logistic model): all numbers right, also with 10% missing answers. `fit_2pl()` `recovered`, `plot_icc()` `matched`, `score_persons()` `failed`. 18.6 minutes, $0.67
+- both `failed` are false alarms. The check for 45 wants eight fair items to have p >= 0.05 all at once: chance prevents that in 34% of samples. The check for 48 wants a correlation of 0.90 with the true ability: a right method stays below that in 88% of samples from a similar test
+- about two thirds of the output for request 45 went into reworking and repairing after the unfair check
+- replies took up to 567 seconds, for 42,000 tokens. At that speed the longest reply that Gemini allows (65,536 tokens) needs almost 15 minutes, so the limit is now 15
+- idea, not done: tell the author of checks that a right method must pass almost always, and what chance does to many tests at once

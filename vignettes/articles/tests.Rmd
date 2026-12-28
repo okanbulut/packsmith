@@ -117,6 +117,27 @@ This comparison is small, with one build each, and it favours the cases: the AI 
 that wrote the requests and judged the packages (Claude) knew them. Every result is in
 [`data-raw/known`](https://github.com/okanbulut/packsmith/tree/main/data-raw/known).
 
+## First builds with Gemini
+
+All builds above used OpenAI. With Gemini 3.8 Flash we have finished three so far, for
+the requests about item analysis, logistic regression for differential item functioning,
+and the two-parameter logistic model.
+
+| | Item analysis | Logistic regression | Two-parameter model |
+|---|---|---|---|
+| Numbers were right | yes | yes | yes |
+| Label | `r tag("recovered")` | `r tag("failed")` | two functions confirmed, one `r tag("failed")` |
+| Minutes | 7 | 25 | 19 |
+| Cost, at the prices of December 2026 | $0.26 | $0.67 | $0.67 |
+
+- **Both `r tag("failed")` labels were false alarms.** Gemini's own checks asked for more
+  than a right method can give. One wanted no significant result among eight items
+  without a difference, which chance alone prevents in a third of all samples.
+- **Most of the time and cost went into these false alarms**, because Gemini tried to
+  repair code that had no mistake.
+- **One build before these got stuck** and was stopped after 19 minutes, because
+  packsmith gave a reply only five minutes and then started over. That is fixed.
+
 ## Limits
 
 - Forty requests are few, and each was built once. The same request can give another

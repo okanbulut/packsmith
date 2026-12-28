@@ -99,7 +99,7 @@ test_that("a model gets enough time, unless the person chose a limit", {
   withr::local_options(ellmer_timeout_s = NULL)
   expect_equal(waited("http://localhost:11434/v1"), 3600)
   expect_equal(waited("http://127.0.0.1:8000/v1"), 3600)
-  expect_equal(waited("https://api.example.org/v1"), 600)
+  expect_equal(waited("https://api.example.org/v1"), 900)
   expect_null(getOption("ellmer_timeout_s"))
   withr::local_options(ellmer_timeout_s = 60)
   expect_equal(waited("http://localhost:11434/v1"), 60)
