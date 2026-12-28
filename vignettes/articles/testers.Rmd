@@ -41,7 +41,8 @@ Add one line, save the file and restart R:
 OPENAI_API_KEY=your-key
 ```
 
-For Claude the name is `ANTHROPIC_API_KEY`, for Gemini `GOOGLE_API_KEY`.
+For Claude the name is `ANTHROPIC_API_KEY`, for Gemini `GOOGLE_API_KEY`. You can save
+more than one.
 
 ## 2. Make two or three packages
 
@@ -58,6 +59,16 @@ make_package("Describe what you need here")
 - packsmith shows a plan before it builds anything. Read it, and answer `yes`,
   `change` or `cancel`.
 - A package typically takes 2 to 4 minutes. The slowest so far took 30.
+
+If you saved more than one key, say which model to use. The names are `"openai"`,
+`"anthropic"` and `"google_gemini"`:
+
+```{r}
+make_package("Describe what you need here", chat = "anthropic")
+```
+
+Trying the same request with two or three models is very useful. Please report each one
+separately.
 
 ## 3. Check the numbers
 
