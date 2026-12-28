@@ -179,3 +179,13 @@ Requests, rules, results and packages are in `data-raw/known`. Cost: 1.84 dollar
 - `known.md` asked for about 50 repetitions in slow methods, now 20. 46-with took 18 minutes, mostly in checks that ran into the time limit
 - a function that fails a known answer by an error was called "wrong on a test case". Now "failed a test case"
 - 50-without has right numbers but is `failed`, because brms compiles its model for every check and one check ran out of time. A false alarm, and 26 minutes long
+
+### First builds with Gemini (28 December 2026)
+
+Two builds with Gemini 3.8 Flash, for at most 2 dollars, before colleagues test with it.
+
+- request 43 (item analysis): `recovered`, both known answers right, 7.3 minutes, $0.26. The numbers agree with a new calculation on new data
+- request 45 (logistic regression DIF): the numbers agree with a new calculation, but the build was stopped after 19 minutes. One of Gemini's own checks expected an effect of at least 0.035 where its example gives 0.0333. Asked to repair correct code, Gemini did not finish a reply within five minutes, three times
+- cause: Gemini sometimes thinks for tens of thousands of tokens. The reply was cut off by ellmer's limit of five minutes and repeated from the start, up to 12 times, each time paid for and without a word to the person
+- now one reply may take 10 minutes, and one that is not finished, or cut off for its length, is asked for only once more. Then packsmith stops and says what to do. Tested with fakes and, through ellmer, with a stand-in for Google's service on this computer. Not yet tried with Gemini itself
+- cost of the second build: 11 cents counted, plus up to 75 cents for the replies that were cut off, which packsmith cannot see

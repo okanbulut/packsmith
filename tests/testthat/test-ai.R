@@ -90,7 +90,7 @@ test_that("any other problem is passed on as it is", {
                "^HTTP 401 Unauthorized.$")
 })
 
-test_that("a model on this computer gets more time, unless the person chose a limit", {
+test_that("a model gets enough time, unless the person chose a limit", {
   waited <- function(url) {
     chat <- failing_chat("no", url)
     try(ask_ai(chat, "x", NULL), silent = TRUE)
@@ -99,8 +99,51 @@ test_that("a model on this computer gets more time, unless the person chose a li
   withr::local_options(ellmer_timeout_s = NULL)
   expect_equal(waited("http://localhost:11434/v1"), 3600)
   expect_equal(waited("http://127.0.0.1:8000/v1"), 3600)
-  expect_null(waited("https://api.example.org/v1"))
+  expect_equal(waited("https://api.example.org/v1"), 600)
   expect_null(getOption("ellmer_timeout_s"))
   withr::local_options(ellmer_timeout_s = 60)
   expect_equal(waited("http://localhost:11434/v1"), 60)
+  expect_equal(waited("https://api.example.org/v1"), 60)
+})
+
+# httr2 signals this before it repeats a request by itself.
+httr2_repeats <- function() {
+  signalCondition(structure(class = c("httr2_retry", "condition"), list(message = "", call = NULL)))
+}
+
+test_that("a reply that takes too long is asked for only once more", {
+  withr::local_options(packsmith.wait = 0, ellmer_timeout_s = 0.05)
+  too_slow <- function() {
+    Sys.sleep(0.06)
+    httr2_repeats()
+    "never reached"
+  }
+  chat <- fake_chat(list(too_slow, "fine"))
+  expect_message(reply <- ask_ai(chat, "hello", type = NULL), "Trying once more")
+  expect_equal(reply, "fine")
+
+  chat <- fake_chat(rep(list(too_slow), 9))
+  expect_error(suppressMessages(ask_ai(chat, "hello", type = NULL)), "did not finish.*ellmer_timeout_s")
+  expect_length(chat$log$prompts, 2)
+})
+
+test_that("a quick problem that httr2 repeats by itself is left to httr2", {
+  withr::local_options(ellmer_timeout_s = 60)
+  chat <- fake_chat(list(function() {
+    httr2_repeats()
+    "fine"
+  }))
+  expect_silent(reply <- ask_ai(chat, "hello", type = NULL))
+  expect_equal(reply, "fine")
+})
+
+test_that("a reply that was cut off is asked for once more", {
+  withr::local_options(packsmith.wait = 0)
+  cut_off <- function() stop("Response was truncated because it hit the `max_tokens` limit.")
+  chat <- fake_chat(list(cut_off, "fine"))
+  expect_equal(suppressMessages(ask_ai(chat, "hello", type = NULL)), "fine")
+
+  chat <- fake_chat(rep(list(cut_off), 9))
+  expect_error(suppressMessages(ask_ai(chat, "hello", type = NULL)), "did not finish.*another model")
+  expect_length(chat$log$prompts, 2)
 })

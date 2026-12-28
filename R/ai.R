@@ -56,13 +56,14 @@ prompt <- function(file, ...) {
   text
 }
 
-# A model on this computer can need many minutes for one reply. ellmer gives up
-# after five, unless the person chose another limit.
+# ellmer gives up on a reply after five minutes, but some models think for longer
+# about a hard question. A model on this computer can need far more. A limit that the
+# person chose stays.
 allow_time <- function(chat) {
   url <- tryCatch(attr(chat$get_provider(), "base_url"), error = function(e) NULL)
   local <- grepl("^https?://(localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|\\[::1\\])([:/]|$)", url %||% "")
   limit <- getOption("ellmer_timeout_s")
-  options(ellmer_timeout_s = if (is.null(limit) && local) 3600 else limit)
+  options(ellmer_timeout_s = limit %||% if (local) 3600 else 600)
 }
 
 # Say what to do about the two problems that other models and services often have.
@@ -84,7 +85,33 @@ explain_refusal <- function(e) {
   stop(e)
 }
 
-# Ask for a structured reply, trying again if the service has a passing problem.
+# One request to the AI. If it takes longer than the limit, httr2 would repeat it from
+# the start, several times and without a word. This stops it instead.
+ask_once <- function(chat, ask, type) {
+  limit <- getOption("ellmer_timeout_s")
+  started <- Sys.time()
+  too_slow <- function(e) {
+    if (as.numeric(difftime(Sys.time(), started, units = "secs")) >= limit) {
+      stop(errorCondition("The time limit was reached.", class = "packsmith_unfinished"))
+    }
+    started <<- Sys.time()
+  }
+  tryCatch(
+    withCallingHandlers(
+      list(value = chat$chat_structured(ask, type = type, convert = FALSE)),
+      httr2_retry = too_slow
+    ),
+    error = function(e) {
+      if (grepl("Response was truncated", conditionMessage(e), fixed = TRUE)) {
+        class(e) <- c("packsmith_unfinished", class(e))
+      }
+      e
+    }
+  )
+}
+
+# Ask for a structured reply, trying again if the service has a passing problem. Every
+# reply costs money, so one that does not get finished is asked for only once more.
 ask_ai <- function(chat, ask, type) {
   before <- allow_time(chat)
   on.exit(options(before))
@@ -92,12 +119,23 @@ ask_ai <- function(chat, ask, type) {
     inherits(e, "httr2_failure") ||
       (inherits(e, "httr2_http") && isTRUE(e$status >= 500))
   }
+  unfinished <- 0
   for (attempt in 1:4) {
-    reply <- tryCatch(
-      list(value = chat$chat_structured(ask, type = type, convert = FALSE)),
-      error = identity
-    )
+    reply <- ask_once(chat, ask, type)
     if (!inherits(reply, "error")) return(reply$value)
+    if (inherits(reply, "packsmith_unfinished")) {
+      unfinished <- unfinished + 1
+      if (unfinished == 2) {
+        abort_with(
+          "The AI did not finish its reply, twice in a row.", conditionMessage(reply),
+          i = "Ask again, describe a smaller package, or choose another model.",
+          i = "If the time was too short, allow more seconds with
+               {.code options(ellmer_timeout_s = 1200)}."
+        )
+      }
+      cli::cli_inform(c("!" = "The AI did not finish its reply. Trying once more."))
+      next
+    }
     if (!passing(reply)) explain_refusal(reply)
     if (attempt < 4) {
       cli::cli_inform(c("!" = "The AI service did not respond. Trying again."))

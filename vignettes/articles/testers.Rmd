@@ -16,8 +16,8 @@ You need:
 - an API key from OpenAI, Anthropic (Claude) or Google (Gemini). A subscription to
   ChatGPT or Claude is not enough: a key is set up separately and paid by use. In our
   tests, a package usually cost $0.05 to $0.09, and at most $0.19, with OpenAI's
-  default model. Claude and Gemini have not been tried yet, so reports about them are
-  especially useful.
+  default model. Gemini has hardly been tried and Claude not at all, so reports about
+  them are especially useful.
 
 ## 1. Set it up
 
@@ -58,7 +58,9 @@ make_package("Describe what you need here")
   in other software.
 - packsmith shows a plan before it builds anything. Read it, and answer `yes`,
   `change` or `cancel`.
-- A package typically takes 2 to 4 minutes. The slowest so far took 30.
+- With OpenAI, a package typically takes 2 to 4 minutes. The slowest so far took 30.
+- Gemini can take longer and cost more. We have finished only one package with it so
+  far: 7 minutes and $0.26.
 
 If you saved more than one key, say which model to use. The names are `"openai"`,
 `"anthropic"` and `"google_gemini"`:
