@@ -167,8 +167,22 @@ something that almost no sample gives, so repeating it does not help. Code that 
 really wrong was still found.
 
 We also planted eight small mistakes in two right packages, such as discriminations that
-are 10% too high. **The AI's own checks missed six of the eight. The test cases with known
-answers found all six.** For a method without such cases, a confirming label says less.
+are 10% too high. **The AI's own checks missed five of the eight. The test cases with known
+answers found all five.** For a method without such cases, a confirming label says less.
+
+packsmith therefore now looks for such gaps itself, again without AI. At the end of a
+build, it makes one result after the other 10% too high or too low. If no check of the
+function notices, the label names that result, for example
+`its checks would miss small mistakes in table$se`.
+
+- Without the known answers, it names the results that held four of the five missed
+  mistakes. The fifth mistake was only 5%.
+- In the packages from all our builds, 64 functions pass their checks. It names gaps in 8
+  of them, such as standard errors that no check compares with anything.
+- This took about 6 seconds for most packages. It stops after about a minute, and
+  packsmith says so if that was not enough.
+- **A result that is not named can still be wrong.** Smaller mistakes, numbers that are
+  shifted, and results in words or yes/no are not tried.
 
 ## Limits
 

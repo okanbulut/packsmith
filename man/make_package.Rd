@@ -44,7 +44,9 @@ disagrees with the code, it is reworked once without showing what the code
 returned, and it may not be made less strict. One that crashes before comparing
 anything may be mended up to three times. If a check with random data fails, it is
 repeated with other random data. One that chance decides does not count, unless it
-can be reworked with clearer data. Corrections are shown, and noted
+can be reworked with clearer data. The label also names the results in which a small
+mistake would go unnoticed, as in \verb{its checks would miss small mistakes in table$se}:
+test these yourself. Corrections are shown, and noted
 beside the label. Labels describe tests on small examples. They are not a
 substitute for your own judgement about the method.
 

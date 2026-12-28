@@ -41,7 +41,9 @@ install_from_cran <- function(packages) {
 #' returned, and it may not be made less strict. One that crashes before comparing
 #' anything may be mended up to three times. If a check with random data fails, it is
 #' repeated with other random data. One that chance decides does not count, unless it
-#' can be reworked with clearer data. Corrections are shown, and noted
+#' can be reworked with clearer data. The label also names the results in which a small
+#' mistake would go unnoticed, as in `its checks would miss small mistakes in table$se`:
+#' test these yourself. Corrections are shown, and noted
 #' beside the label. Labels describe tests on small examples. They are not a
 #' substitute for your own judgement about the method.
 #'
@@ -179,7 +181,8 @@ finish_build <- function(plan, chat, coder, path, approve, corrected = no_revisi
 
   evidence <- label_evidence(plan, results)
   corrected <- rbind(corrected, results$revised)
-  remarks <- evidence_remarks(plan, evidence, corrected, results)
+  weak <- misses_small(path, evidence, results)
+  remarks <- evidence_remarks(plan, evidence, corrected, results, weak)
   write_marker(
     path, plan = plan_as_text(plan), status = "draft",
     evidence = as.list(evidence), remarks = remarks,
@@ -309,7 +312,7 @@ report <- function(plan, done, started, path) {
   symbol <- c(matched = "v", recovered = "v", unverified = "!", failed = "x")
   lines <- paste0(names(evidence), "(): ", evidence, ", ", evidence_meaning[evidence])
   with <- names(evidence) %in% names(remarks)
-  lines[with] <- paste0(lines[with], " (", unlist(remarks[names(evidence)[with]]), ")")
+  lines[with] <- paste0(lines[with], " (", escape(unlist(remarks[names(evidence)[with]])), ")")
   names(lines) <- symbol[evidence]
   minutes <- as.numeric(difftime(Sys.time(), started, units = "mins"))
   cli::cli_inform(c("", paste0("{.strong ", plan$name, "} ", plan$version, if (length(plan$version)) " ", "took ",

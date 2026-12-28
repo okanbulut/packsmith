@@ -824,3 +824,99 @@ test_that("nothing is repaired because of a check that chance decides", {
   expect_match(done$remarks$average, "chance decides it")
   expect_equal(read_code(toy$path), before)
 })
+
+# ---- Checks that would miss small mistakes -----------------------------------
+
+near_three <- function(expectation) {
+  c('test_that("near three", {', "  base::mean(1)", paste0("  ", expectation), "})")
+}
+
+weak_for <- function(..., code = right) {
+  checks <- lapply(list(...), near_three)
+  names(checks) <- sprintf("test-average-%d.R", seq_along(checks))
+  toy <- local_toy_package(code, checks, parent.frame())
+  toy$plan$checks <- rep(toy$plan$checks, length(checks))
+  results <- run_checks(toy$path, full = FALSE)
+  labels <- label_evidence(toy$plan, results)
+  expect_equal(labels, c(average = "matched"))
+  misses_small(toy$path, labels, results)
+}
+
+test_that("checks that would miss small mistakes are found out", {
+  expect_equal(weak_for("expect_lt(abs(average(c(1, 2, 6)) - 3), 1)"), c(average = ""))
+  expect_length(weak_for("expect_equal(average(c(1, 2, 6)), 3)"), 0)
+  # One strict check is enough. A limit on one side misses mistakes on the other.
+  expect_length(
+    weak_for("expect_lt(abs(average(c(1, 2, 6)) - 3), 1)", "expect_equal(average(c(1, 2, 6)), 3)"), 0
+  )
+  below <- "expect_lt(average(c(1, 2, 6)), 3.1)"
+  above <- "expect_gt(average(c(1, 2, 6)), 2.9); expect_lt(average(c(1, 2, 6)), 5)"
+  expect_equal(weak_for(below), c(average = ""))
+  expect_length(weak_for(below, above), 0)
+})
+
+test_that("the results that no check looks at closely are named", {
+  code <- c(
+    "average <- function(x, level = 0.95) {",
+    "  list(table = data.frame(row = seq_along(x), value = x, mean = mean(x), se = sd(x) / 3),",
+    "       level = level, n = length(x), none = 0, model = stats::lm(x ~ 1),",
+    "       answers = matrix(c(x[2:3], NA, x[1]), 2),",
+    "       curves = list(list(high = max(x) + 0.5), list(high = max(x) + 0.7)))", "}"
+  )
+  own <- "result <- average(c(1, 2, 6.5)); expect_equal(result$table$mean[1], 9.5 / 3)"
+  # Not named: what was put in, also in another shape, the size of the data, zeros, and
+  # a fitted model.
+  expect_equal(weak_for(own, code = code), c(average = "table$se and curves$high"))
+  expect_equal(
+    weak_for(own, "expect_equal(average(c(1, 2, 6.5))$table$se[1], stats::sd(c(1, 2, 6.5)) / 3)", code = code),
+    c(average = "curves$high")
+  )
+  many <- "average <- function(x) list(a = mean(x), b = x[1] / 3, c = x[1] / 7, d = x[1] / 9, e = x[1] / 11, f = x[1] / 13)"
+  expect_equal(weak_for("expect_equal(average(c(1, 2))$a, 1.5)", code = many), c(average = "b, c, d and 2 more"))
+})
+
+test_that("nothing is said about checks without numbers to change", {
+  expect_length(weak_for("expect_equal(average(1), 'low')", code = "average <- function(x) 'low'"), 0)
+  expect_length(weak_for("expect_lt(average(c(-1, 1)), 1); expect_gt(average(c(-1, 1)), -0.5)"), 0)
+})
+
+test_that("a missing-data test can notice a small mistake as well", {
+  toy <- local_toy_package(right, list(
+    "test-average-1.R" = near_three("expect_lt(abs(average(c(1, 2, 6)) - 3), 1)"),
+    "test-average-missing.R" = near_three("expect_equal(average(c(1, NA, 5)), 3)")
+  ))
+  results <- run_checks(toy$path, full = FALSE)
+  labels <- label_evidence(toy$plan, results)
+  expect_length(misses_small(toy$path, labels, results), 0)
+  # A check that does not count cannot make up for another.
+  results$results$chance[results$results$which == "missing"] <- TRUE
+  expect_equal(misses_small(toy$path, labels, results), c(average = ""))
+  # Only a label that confirms something needs this remark, and only as far as time allows.
+  expect_length(misses_small(toy$path, c(average = "failed"), results), 0)
+  said <- capture_messages(weak <- misses_small(toy$path, labels, results, seconds = 0))
+  expect_length(weak, 0)
+  expect_match(said, "no time to try this for every result of average()", fixed = TRUE, all = FALSE)
+  said <- capture_messages(misses_small(toy$path, labels, results))
+  expect_no_match(said, "no time")
+})
+
+test_that("the label says when its checks would miss small mistakes", {
+  local_home()
+  build <- function(code, check) {
+    toy <- local_toy_package(code, list("test-average-1.R" = near_three(check)))
+    done <- suppressMessages(
+      finish_build(toy$plan, fake_chat(list()), fake_chat(list()), toy$path, refuse_risky)
+    )
+    expect_equal(done$evidence, c(average = "matched"))
+    expect_equal(read_marker(toy$path)$remarks$average, done$remarks$average)
+    said <- paste(capture_messages(report(toy$plan, done, Sys.time(), toy$path)), collapse = " ")
+    list(remark = done$remarks$average, said = gsub("\\s+", " ", said))
+  }
+  one <- build(right, "expect_lt(abs(average(c(1, 2, 6)) - 3), 1)")
+  expect_equal(one$remark, "its checks would miss small mistakes")
+  expect_match(one$said, "(its checks would miss small mistakes)", fixed = TRUE)
+  # A name may hold a brace.
+  two <- build("average <- function(x) list(mean = mean(x), `a{b` = x[1] / 3)", "expect_equal(average(c(1, 2))$mean, 1.5)")
+  expect_equal(two$remark, "its checks would miss small mistakes in a{b")
+  expect_match(two$said, "small mistakes in a{b)", fixed = TRUE)
+})

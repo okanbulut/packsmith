@@ -367,3 +367,12 @@ test_that("a repair may still change a known answer that was wrong", {
   expect_equal(label_evidence(toy$plan, repaired)[["average"]], "recovered")
   expect_equal(repaired$repairs, 2)
 })
+
+test_that("a right known answer makes up for a check that would miss small mistakes", {
+  coarse <- list("test-average-1.R" = c(
+    'test_that("near four", {', "  base::mean(1)", "  expect_lt(abs(average(c(4, 4)) - 4), 1)", "})"
+  ))
+  toy <- known_package(average(), "list(mean = average(x))", checks = coarse)
+  results <- run_checks(toy$path, full = FALSE)
+  expect_length(misses_small(toy$path, label_evidence(toy$plan, results), results), 0)
+})

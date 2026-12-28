@@ -198,83 +198,194 @@ watch_check <- function(file, path, name, fun, lib) {
 # nothing about a calculation. A place that holds a result in any call is not such a
 # number, even if it is 0 in another.
 is_blind <- function(file, name, fun, lib) {
-  tryCatch(run_child(function(file, name, fun) {
-    space <- asNamespace(name)
-    original <- space[[fun]]
-    changed <- FALSE
-    results <- character()
-    is_number <- function(x) (is.numeric(x) || (is.logical(x) && all(is.na(x)))) && length(x)
-    within <- function(x, at, visit) {
-      part <- if (is.null(names(x))) seq_along(x) else names(x)
-      x <- unclass(x)
-      lapply(seq_along(x), function(i) visit(x[[i]], paste0(at, "$", part[i])))
+  tryCatch(
+    run_child(try_other_numbers, list(files = file, name = name, fun = fun), c(lib, .libPaths())),
+    error = function(e) FALSE
+  )
+}
+
+# The results of a function that could be 10% too high, or 10% too low, without any of
+# these checks noticing. Named by their places, such as "table$se", or "" if the result
+# is one number. `finished` says whether there was time for all of them.
+unguarded <- function(files, name, fun, lib, seconds) {
+  tryCatch(
+    run_child(
+      try_other_numbers, list(files = files, name = name, fun = fun, small = TRUE, seconds = seconds),
+      c(lib, .libPaths())
+    ),
+    error = function(e) list(places = character(), finished = FALSE)
+  )
+}
+
+# Runs in a child process: the checks, while a function returns other numbers. All of its
+# results are very different at once, or with `small`, one after the other is slightly
+# different. What only repeats an argument and parts of a fitted model are then left alone.
+try_other_numbers <- function(files, name, fun, small = FALSE, seconds = Inf) {
+  started <- Sys.time()
+  space <- asNamespace(name)
+  original <- space[[fun]]
+  changed <- FALSE
+  results <- character()
+  only <- NULL
+  times <- 1
+  is_number <- function(x) (is.numeric(x) || (is.logical(x) && all(is.na(x)))) && length(x)
+  within <- function(x, at, visit) {
+    part <- paste0("$", if (is.null(names(x))) seq_along(x) else names(x))
+    if (small) part[grepl("^\\$[0-9]*$", part)] <- ""
+    x <- unclass(x)
+    lapply(seq_along(x), function(i) visit(x[[i]], paste0(at, part[i])))
+  }
+  # The numbers that were put in, and how many there are of them.
+  put_in <- function(x) {
+    own <- if (is.list(x)) unlist(lapply(unclass(x), put_in), recursive = FALSE)
+    if (!is.list(x) && !is.atomic(x)) return(NULL)
+    size <- if (length(x) > 1) c(length(x), dim(x))
+    if (length(dim(x)) == 2) {
+      whole <- sum(stats::complete.cases(x))
+      size <- c(size, whole, nrow(x) - whole)
     }
-    # The numbers that were put in, and how many there are of them.
-    put_in <- function(x) {
-      own <- if (is.list(x)) unlist(lapply(unclass(x), put_in), recursive = FALSE)
-      if (!is.list(x) && !is.atomic(x)) return(NULL)
-      size <- if (length(x) > 1) c(length(x), dim(x))
-      if (length(dim(x)) == 2) {
-        whole <- sum(stats::complete.cases(x))
-        size <- c(size, whole, nrow(x) - whole)
+    if (is.atomic(x) && length(x) > 1) size <- c(size, sum(is.na(x)), sum(!is.na(x)))
+    c(own, if (is.numeric(x)) list(as.vector(x)), as.list(size))
+  }
+  repeats <- function(x, given) {
+    x <- as.vector(x)
+    one <- unlist(given[lengths(given) == 1])
+    all(x %in% one) || (length(x) > 1 && all(x == seq_along(x))) ||
+      any(vapply(given, function(g) length(g) == length(x) && isTRUE(all(g == x)), NA))
+  }
+  is_model <- function(x, at) small && nzchar(at) && is.object(x) && !is.data.frame(x)
+  note <- function(x, given, at = "") {
+    if (is_model(x, at)) return()
+    if (is.list(x)) {
+      within(x, at, function(x, at) note(x, given, at))
+    } else if (small) {
+      # One number without a name is the result, even if it equals an argument.
+      same <- nzchar(at) && (isTRUE(repeats(x, given)) ||
+                               length(x) > 1 && all(x[!is.na(x)] %in% unlist(given)))
+      if (is_number(x) && !same) results <<- union(results, at)
+    } else if (is_number(x) && (anyNA(x) || any(x != round(x)) || !repeats(x, given))) {
+      results <<- union(results, at)
+    }
+  }
+  change <- function(x, all, at = "") {
+    if (is_model(x, at)) return(x)
+    if (is.list(x)) {
+      kept <- attributes(x)
+      x <- within(x, at, function(x, at) change(x, all, at))
+      attributes(x) <- kept
+    } else if (small) {
+      if (is_number(x) && at %in% only) {
+        changed <<- changed || any(x * times != x, na.rm = TRUE)
+        x[] <- x * times
       }
-      if (is.atomic(x) && length(x) > 1) size <- c(size, sum(is.na(x)), sum(!is.na(x)))
-      c(own, if (is.numeric(x)) list(as.vector(x)), as.list(size))
+    } else if (is_number(x) && (all || at %in% results)) {
+      changed <<- TRUE
+      x[] <- ifelse(is.na(x), 1, 2 * x + 1)
     }
-    repeats <- function(x, given) {
-      x <- as.vector(x)
-      one <- unlist(given[lengths(given) == 1])
-      all(x %in% one) || (length(x) > 1 && all(x == seq_along(x))) ||
-        any(vapply(given, function(g) length(g) == length(x) && isTRUE(all(g == x)), NA))
+    x
+  }
+  altered <- function(...) {
+    call <- sys.call()
+    call[[1]] <- list
+    caller <- parent.frame()
+    given <- withr::with_preserve_seed(tryCatch(
+      suppressMessages(suppressWarnings(eval(call, caller))), error = function(e) list()
+    ))
+    call[[1]] <- original
+    value <- eval(call, caller)
+    note(value, put_in(c(given, Filter(is.numeric, as.list(formals(original))))))
+    if (small) return(change(value, all = FALSE))
+    changed <<- FALSE
+    other <- change(value, all = FALSE)
+    if (changed) other else change(value, all = TRUE)
+  }
+  unlockBinding(fun, space)
+  assign(fun, altered, envir = space)
+  notices <- function(file) {
+    out <- testthat::test_file(
+      file, package = name, load_package = "installed", reporter = "silent",
+      stop_on_failure = FALSE
+    )
+    type <- unlist(lapply(out, function(test) lapply(test$results, function(r) class(r)[1])))
+    any(type %in% c("expectation_failure", "expectation_error"))
+  }
+  if (small) {
+    # The first run changes nothing. It shows which results there are.
+    late <- function() difftime(Sys.time(), started, units = "secs") > seconds
+    done <- function(finished) list(places = missed, finished = finished)
+    missed <- character()
+    for (file in files) {
+      if (late()) return(done(FALSE))
+      notices(file)
     }
-    note <- function(x, given, at = "") {
-      if (is.list(x)) {
-        within(x, at, function(x, at) note(x, given, at))
-      } else if (is_number(x) && (anyNA(x) || any(x != round(x)) || !repeats(x, given))) {
-        results <<- union(results, at)
+    for (place in results) {
+      for (by in c(1.1, 0.9)) {
+        only <- place
+        times <- by
+        changed <- noticed <- FALSE
+        for (file in files) {
+          if (late()) return(done(FALSE))
+          noticed <- notices(file)
+          if (noticed) break
+        }
+        if (changed && !noticed) {
+          missed <- c(missed, place)
+          break
+        }
       }
     }
-    change <- function(x, all, at = "") {
-      if (is.list(x)) {
-        kept <- attributes(x)
-        x <- within(x, at, function(x, at) change(x, all, at))
-        attributes(x) <- kept
-      } else if (is_number(x) && (all || at %in% results)) {
-        changed <<- TRUE
-        x[] <- ifelse(is.na(x), 1, 2 * x + 1)
-      }
-      x
-    }
-    altered <- function(...) {
-      call <- sys.call()
-      call[[1]] <- list
-      caller <- parent.frame()
-      given <- withr::with_preserve_seed(tryCatch(
-        suppressMessages(suppressWarnings(eval(call, caller))), error = function(e) list()
-      ))
-      call[[1]] <- original
-      value <- eval(call, caller)
-      note(value, put_in(c(given, Filter(is.numeric, as.list(formals(original))))))
-      changed <<- FALSE
-      other <- change(value, all = FALSE)
-      if (changed) other else change(value, all = TRUE)
-    }
-    unlockBinding(fun, space)
-    assign(fun, altered, envir = space)
-    repeat {
-      known <- results
-      out <- testthat::test_file(
-        file, package = name, load_package = "installed", reporter = "silent",
-        stop_on_failure = FALSE
-      )
-      type <- unlist(lapply(out, function(test) lapply(test$results, function(r) class(r)[1])))
-      noticed <- any(type %in% c("expectation_failure", "expectation_error"))
-      # Later calls may have shown that an earlier one held no count.
-      if (noticed || length(results) == length(known)) break
-    }
-    changed && !noticed
-  }, list(file = file, name = name, fun = fun), libpath = c(lib, .libPaths()),
-  timeout = time_limit()), error = function(e) FALSE)
+    return(done(TRUE))
+  }
+  repeat {
+    known <- results
+    noticed <- notices(files)
+    # Later calls may have shown that an earlier one held no count.
+    if (noticed || length(results) == length(known)) break
+  }
+  changed && !noticed
+}
+
+# For each confirmed function, the results in which its checks would miss a small mistake.
+# This changes no label, but the reader should know.
+misses_small <- function(path, labels, results, seconds = time_limit() / 2) {
+  confirmed <- names(labels)[labels %in% c("matched", "recovered")]
+  tests <- results$results
+  tests <- tests[tests$passed > 0 & tests$failed == 0 & tests$skipped == 0 &
+                   !tests$blind & !tests$chance, ]
+  # The strictest come first, because one that notices is enough.
+  tests <- tests[order(!is_known(tests$which), tests$which == "missing"), ]
+  if (length(confirmed) == 0) return(character())
+  cli::cli_inform(c(">" = "Testing how strict the checks are"))
+  started <- Sys.time()
+  lib <- tempfile("checklib")
+  on.exit(unlink(lib, recursive = TRUE))
+  name <- read.dcf(file.path(path, "DESCRIPTION"), "Package")[[1]]
+  installed <- tryCatch({ install_package(path, lib); TRUE }, error = function(e) FALSE)
+  if (!installed) return(character())
+  weak <- slow <- character()
+  for (i in seq_along(confirmed)) {
+    fun <- confirmed[i]
+    files <- unique(check_file(fun, tests$which[tests$fun %in% fun]))
+    left <- seconds - as.numeric(difftime(Sys.time(), started, units = "secs"))
+    # What one function leaves over is there for the next ones.
+    found <- unguarded(
+      file.path(path, "tests", "testthat", files), name, fun, lib, left / (length(confirmed) - i + 1)
+    )
+    if (length(found$places)) weak[fun] <- name_places(found$places)
+    if (!found$finished) slow <- c(slow, paste0(fun, "()"))
+  }
+  if (length(slow)) {
+    slow <- paste(slow, collapse = ", ")
+    cli::cli_inform(c("!" = "There was no time to try this for every result of {slow}."))
+  }
+  weak
+}
+
+name_places <- function(places) {
+  places <- sub("^\\$", "", places)
+  if (length(places) > 4) places <- c(places[1:3], paste(length(places) - 3, "more"))
+  last <- length(places)
+  if (last < 2) places else paste(paste(places[-last], collapse = ", "), "and", places[last])
 }
 
 # Whether chance decides a check: with other random data it ends differently, although
@@ -517,7 +628,7 @@ unconfirmed <- function(plan, fun) {
 }
 
 # What a reader should know besides the label.
-evidence_remarks <- function(plan, labels, corrected, results) {
+evidence_remarks <- function(plan, labels, corrected, results, weak = character()) {
   known <- known_remarks(results)
   mended <- check_parts(corrected$file)
   mended <- c(mended$fun, results$results$fun[results$results$which %in% mended$which[is_known(mended$which)]])
@@ -528,6 +639,9 @@ evidence_remarks <- function(plan, labels, corrected, results) {
       if (good && fun %in% mended) "a check was corrected",
       if (any(results$results$chance[results$results$fun %in% fun])) {
         "a check does not count, because chance decides it"
+      },
+      if (fun %in% names(weak)) {
+        paste0("its checks would miss small mistakes", if (nzchar(weak[fun])) paste(" in", weak[fun]))
       },
       if (good && length(unconfirmed(plan, fun))) "not all of it could be checked"
     ), collapse = "; ")

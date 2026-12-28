@@ -216,4 +216,14 @@ Then the rule "a right method must pass in nearly every sample" went into `rules
 - chance could also hide code that is slightly wrong. Then the label is `unverified` instead of `failed`, which still promises nothing
 - `repair_package()`: a repair that breaks a known answer that was right is undone at once, and the author of the code is told. Before, code bent to a mistaken check could be kept, because the number of problems was the same
 - on the stored packages: the false alarms of 45 (after the rule) and 48 (before it) are gone, that of 45 before the rule stays (passes with 0 of 20 seeds). The first code of both builds of 48 was really wrong and stays `failed`
-- eight planted mistakes (parameters 5 to 70% too large, difficulties shifted by 0.1, scores by 0.3, too narrow a prior): the AI's own checks found two, the known answers the other six. A correlation does not notice a shift or a wrong scale. Idea, not done: test each check with slightly wrong numbers too, not only with very wrong ones, and tell the reader if it is weak
+- eight planted mistakes (parameters 5 to 70% too large, difficulties shifted by 0.1, scores by 0.3, too narrow a prior): the AI's own checks found three, the known answers the other five. (First noted as two and six, because the missing-data tests had been left out.) A correlation does not notice a shift or a wrong scale. This led to the next section
+
+### Checks that would miss small mistakes (28 December 2026)
+
+- `misses_small()` runs once at the end of a build, for confirmed functions only. One result after the other is multiplied by 1.1 and by 0.9. If no check that counts notices one of the two, the label names the result. It changes no label, asks no AI and causes no rework
+- first try: all results at once. Only 3 of 65 stored functions stood out, because one strict comparison hides everything else. One after the other finds gaps in 8 of 64
+- both directions, because a limit on one side misses mistakes on the other
+- not named: what repeats an argument or the size of the data, values that were put in and come back in another shape, zeros, and the parts of a fitted model
+- without the known answers, it names the results that held four of the five planted mistakes that the AI's checks had missed. The fifth was 5%
+- time: at most half the time limit (a minute) for a package, 6 seconds at the median. 3 of 48 packages needed more on a computer with nothing else to do. packsmith then says that not every result was tried
+- limits: a shift, a mistake below 10%, words and yes/no results
