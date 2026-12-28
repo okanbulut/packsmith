@@ -1,7 +1,7 @@
 list(
   method = "mantel_haenszel_dif",
   title = "Mantel-Haenszel DIF",
-  definition = "People are matched on the total score, including the studied item. The common odds ratio is sum(A * D / N) / sum(B * C / N) over the scores, where A and B are the right and wrong answers of the reference group, C and D those of the focal group. ETS delta is -2.35 * log(odds ratio).",
+  definition = "People are matched on the total score, including the studied item. The common odds ratio is sum(A * D / N) / sum(B * C / N) over the scores, where A and B are the right and wrong answers of the reference group, C and D those of the focal group. ETS delta is -2.35 * log(odds ratio). The test has the continuity correction. All items count for the total score: no purification unless asked for.",
   cases = list(
     list(
       name = "Three items, by hand",
@@ -93,9 +93,11 @@ list(
     "Few people per score, or scores with only one group, carry no information. They must be left out without an error.",
     "The method finds uniform DIF. If an item favours one group at low and the other at high ability, the two can cancel out."
   ),
-  questions = c(
-    "Should the continuity correction be on by default, as in difR and in R itself? The draft says yes.",
-    "Should purification be on by default? The draft does without."
+  decisions = c(
+    "Should the continuity correction be on by default?" =
+      "Yes.",
+    "Should purification be on by default?" =
+      "No."
   ),
   sources = c("Mantel and Haenszel (1959), Journal of the National Cancer Institute.", "Holland and Thayer (1988), in Test Validity, edited by Wainer and Braun.")
 )

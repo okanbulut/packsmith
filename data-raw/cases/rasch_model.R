@@ -1,7 +1,7 @@
 list(
   method = "rasch_model",
   title = "Rasch model",
-  definition = "The log odds of a right answer are ability minus difficulty. Difficulties are compared after setting their mean to 0.",
+  definition = "The log odds of a right answer are ability minus difficulty. Difficulties are compared after setting their mean to 0. Estimation is marginal (ability is normal) unless asked otherwise.",
   cases = list(
     list(
       name = "Three items that fit the model perfectly",
@@ -35,9 +35,9 @@ list(
         x <- sapply(difficulty, function(b) (runif(1000) < plogis(theta - b)) * 1)
         colnames(x) <- paste0("i", 1:10)
       }),
-      truth = c(difficulty = c(-1.327, -1.174, -0.904, -0.313, -0.070, 0.112, 0.421, 0.692, 1.161, 1.401)),
+      truth = c(difficulty = c(-1.325, -1.173, -0.904, -0.314, -0.071, 0.110, 0.420, 0.692, 1.163, 1.402)),
       within = 0.03,
-      working = "No calculation by hand: conditional (eRm) and marginal estimates (mirt, TAM) differ by at most 0.005. All are within 0.18 of the true difficulties, as expected with a thousand people.",
+      working = "No calculation by hand: the marginal estimates of mirt and TAM agree to 0.0001. Conditional estimates (eRm) differ by at most 0.005, so they pass too. All are within 0.18 of the true difficulties, as expected with a thousand people.",
       right = list(
         "eRm::RM (conditional)" = function(d) { b <- -eRm::RM(d$x)$betapar; b - mean(b) },
         "mirt (marginal)" = function(d) { b <- -mirt::coef(mirt::mirt(as.data.frame(d$x), 1, "Rasch", verbose = FALSE), simplify = TRUE)$items[, "d"]; b - mean(b) },
@@ -55,6 +55,9 @@ list(
     "Joint maximum likelihood without a correction spreads the difficulties too far, by about k / (k - 1) for k items.",
     "People with no or all answers right have no finite maximum likelihood estimate of ability."
   ),
-  questions = c("Should conditional or marginal estimation be the default? The draft accepts both, because they agree within the tolerance."),
+  decisions = c(
+    "Should conditional or marginal estimation be the default?" =
+      "Marginal."
+  ),
   sources = c("Rasch (1960), Probabilistic Models for Some Intelligence and Attainment Tests.", "Andersen (1970), Journal of the Royal Statistical Society B, on conditional estimation.")
 )

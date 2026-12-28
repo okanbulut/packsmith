@@ -82,8 +82,9 @@ list(
     "Omega total from one factor is right only if one factor fits. Otherwise the general factor alone accounts for less.",
     "With fewer than three groups of items, omega hierarchical needs an extra assumption."
   ),
-  questions = c(
-    "For items with few categories, should omega be based on polychoric correlations, or on the scores as they are? The draft has only continuous scores so far."
+  decisions = c(
+    "For items with few categories, should omega be based on polychoric correlations, or on the scores as they are?" =
+      "No preference. Either will do, but the package has to say which one it uses."
   ),
   sources = "McDonald (1999), Test Theory: A Unified Treatment."
 )

@@ -1,30 +1,31 @@
 # Test cases for ten common methods
 
-**Draft, written by AI. No psychometrician has reviewed these cases yet, and packsmith
-does not use them.**
+**Draft, written by AI. packsmith does not use these cases yet.** The author of packsmith
+answered 14 open questions on 28 December 2026, and the cases follow the answers (see
+"Decided" under each method). The numbers have not been confirmed one by one.
 
 Each case has fixed data, the known answer and how it was reached, and how far a
 calculation may be off. After the review, a package that packsmith builds for one of
 these methods can be tested against them.
 
-There are 22 cases for 10 methods. Each case was tested from both sides:
+There are 25 cases for 10 methods. Each case was tested from both sides:
 
-- 54 of 54 correct calculations agree with the answers
-- 52 of 52 typical mistakes are caught
+- 61 of 61 correct calculations agree with the answers
+- 62 of 62 typical mistakes are caught
 
-In 6 cases there is no answer by hand. There the answer is the one that independent
+In 9 cases there is no answer by hand. There the answer is the one that independent
 programs share, so their agreement was the condition and not the proof. These cases say so.
 
 "Times the tolerance" says how clearly a mistake is caught: anything above 1 is caught.
 
 To review: is the definition the one you would use, is each answer right, and which
-mistakes are missing? There are also 14 numbered questions.
+mistakes are missing?
 
 `Rscript data-raw/cases/check.R` tests all cases again and writes this page.
 
 ## Coefficient alpha
 
-k / (k - 1) * (1 - sum of the item variances / variance of the total score), for k items.
+k / (k - 1) * (1 - sum of the item variances / variance of the total score), for k items. The variance of the total is the sum of all variances and covariances. With missing answers, each of them uses everyone who gave the answers it needs.
 
 [Data and code](cronbach_alpha.R). Source: Cronbach (1951), Psychometrika.
 
@@ -88,7 +89,7 @@ Caught:
 - reverses the item without saying so (1,200 times the tolerance off)
 - sets negative values to 0 (380 times the tolerance off)
 
-### Missing answers: only people who answered everything
+### Missing answers: everyone counts
 
 | i1 | i2 | i3 |
 |---|---|---|
@@ -102,26 +103,28 @@ Caught:
 
 Answer:
 
-- alpha: **0.8382** (within 0.001)
+- alpha: **0.6756** (within 0.001)
 
-The first five people are those of the first case, so alpha is the same.
+Each variance uses everyone who answered the item, and each covariance everyone who answered both items. The variances are 8/3, 8/3 and 52/21, together 7.8095. The covariances are 2 (five people), 14/15 (six) and 4/15 (six), together 3.2. The variance of the total is 7.8095 + 2 * 3.2 = 14.2095. 3/2 * (1 - 7.8095/14.2095) = 0.6756.
 
-Agree: own formula; psych::alpha, complete cases.
+Agree: own formula, pair by pair; psych::alpha.
 
 Caught:
 
-- counts a missing answer as 0 (330 times the tolerance off)
-- pairwise, without saying so (160 times the tolerance off)
+- leaves out people with a missing answer (160 times the tolerance off)
+- leaves them out of the total only (ltm) (140 times the tolerance off)
+- counts a missing answer as 0 (170 times the tolerance off)
 
 ### To keep in mind
 
 - Alpha equals the reliability only if all items measure one trait equally well. Otherwise it is usually too low, and with correlated errors it can be too high.
+- Packages disagree about missing answers: for the last case psych gives 0.676 and ltm 0.811. Say how many people had one, and what was done.
 - Raw and standardized alpha differ when items have different variances. Say which one is returned.
 - A negative alpha usually means that an item was not reversed. Report it, and never reverse items silently.
 
-### For the review
+### Decided
 
-- **Question 1.** Should people with a missing answer be left out by default? The draft says yes. psych::alpha() uses all pairs instead.
+- **1. Should people with a missing answer be left out by default?** No. The cases use all answers that exist, pair by pair, as psych::alpha() does.
 
 ## Coefficient omega
 
@@ -167,13 +170,13 @@ Caught:
 - Omega total from one factor is right only if one factor fits. Otherwise the general factor alone accounts for less.
 - With fewer than three groups of items, omega hierarchical needs an extra assumption.
 
-### For the review
+### Decided
 
-- **Question 2.** For items with few categories, should omega be based on polychoric correlations, or on the scores as they are? The draft has only continuous scores so far.
+- **2. For items with few categories, should omega be based on polychoric correlations, or on the scores as they are?** No preference. Either will do, but the package has to say which one it uses.
 
 ## Classical item analysis
 
-Difficulty: proportion of right answers. Discrimination: correlation of the item with the total of the other items (corrected), or the proportion right in the upper group minus that in the lower group, with 27% of the people in each.
+Difficulty: proportion of right answers. Discrimination: correlation of the item with the total of the other items (corrected), or the proportion right in the group with the highest totals minus that in the group with the lowest. How many people belong to these groups has no default: the person has to choose. Missing answers are left out.
 
 [Data and code](classical_item_analysis.R). Source: Kelley (1939), Journal of Educational Psychology, on the 27% groups.
 
@@ -196,16 +199,17 @@ Answer:
 
 - difficulty: **0.8, 0.7, 0.5, 0.3, 0.2** (within 0.001)
 - corrected r: **0.4729, 0.4193, 0.5071, 0.4193, 0.4729** (within 0.001)
-- upper minus lower: **0.6667, 0.6667, 1, 0.6667, 0.6667** (within 0.001)
+- upper minus lower with 27 percent: **0.6667, 0.6667, 1, 0.6667, 0.6667** (within 0.001)
+- upper minus lower with 50 percent: **0.4, 0.6, 0.6, 0.6, 0.4** (within 0.001)
 
-For i3, the five people who were right have a mean of 2.6 on the other items, the others 1.4. The standard deviation of these scores is 1.1832 (divided by n). (2.6 - 1.4) * sqrt(0.5 * 0.5) / 1.1832 = 0.5071. 27% of ten people is 2.7, so three in each group: totals 5, 4, 4 against 1, 1, 0.
+For i3, the five people who were right have a mean of 2.6 on the other items, the others 1.4. The standard deviation of these scores is 1.1832 (divided by n). (2.6 - 1.4) * sqrt(0.5 * 0.5) / 1.1832 = 0.5071. 27% of ten people is 2.7, so three in each group: totals 5, 4, 4 against 1, 1, 0. With 50% it is five in each.
 
 Agree: own formulas; psych::alpha and tables; CTT::itemAnalysis.
 
 Caught:
 
 - total still contains the item (240 times the tolerance off)
-- halves instead of 27% groups (400 times the tolerance off)
+- always 27%, whatever was asked for (400 times the tolerance off)
 
 ### Missing answers, and an item that everyone gets right
 
@@ -231,22 +235,23 @@ Caught:
 
 - counts missing answers as wrong (100 times the tolerance off)
 - drops people with a missing answer (150 times the tolerance off)
-- gives 0 for the correlation (a number where there should be none)
+- gives 0 for the correlation (missing where a number belongs, or the other way round)
 
 ### To keep in mind
 
 - Say whether the correlation is corrected. Without the correction it is too high, most of all in short tests.
-- People with the same total score at the border of the 27% groups make the index depend on the order of the data. Include all of them, or say how ties are broken.
-- In achievement tests an omitted answer often counts as wrong. That is a choice, so the plan has to state it.
+- People with the same total score at the border of the groups make the index depend on the order of the data. Include all of them, or say how ties are broken.
+- The share of 27% goes back to Kelley (1939), but not everyone agrees with it. A package must ask for the share, and not pick one silently.
+- In achievement tests an omitted answer often counts as wrong. Do that only if the person asks for it.
 
-### For the review
+### Decided
 
-- **Question 3.** Should a missing answer count as wrong by default, or be left out? The draft leaves it out.
-- **Question 4.** Are 27% the right default for the upper and lower groups? The draft says yes.
+- **3. Should a missing answer count as wrong by default, or be left out?** It is left out.
+- **4. Are 27% the right default for the upper and lower groups?** No. There is no default that everyone would agree to, so the person has to choose.
 
 ## Mantel-Haenszel DIF
 
-People are matched on the total score, including the studied item. The common odds ratio is sum(A * D / N) / sum(B * C / N) over the scores, where A and B are the right and wrong answers of the reference group, C and D those of the focal group. ETS delta is -2.35 * log(odds ratio).
+People are matched on the total score, including the studied item. The common odds ratio is sum(A * D / N) / sum(B * C / N) over the scores, where A and B are the right and wrong answers of the reference group, C and D those of the focal group. ETS delta is -2.35 * log(odds ratio). The test has the continuity correction. All items count for the total score: no purification unless asked for.
 
 [Data and code](mantel_haenszel_dif.R). Source: Mantel and Haenszel (1959), Journal of the National Cancer Institute. Holland and Thayer (1988), in Test Validity, edited by Wainer and Braun.
 
@@ -292,14 +297,14 @@ Caught:
 - Few people per score, or scores with only one group, carry no information. They must be left out without an error.
 - The method finds uniform DIF. If an item favours one group at low and the other at high ability, the two can cancel out.
 
-### For the review
+### Decided
 
-- **Question 5.** Should the continuity correction be on by default, as in difR and in R itself? The draft says yes.
-- **Question 6.** Should purification be on by default? The draft does without.
+- **5. Should the continuity correction be on by default?** Yes.
+- **6. Should purification be on by default?** No.
 
 ## Logistic regression DIF
 
-Three logistic models of the answer to one item: total score; score and group; score, group and their product. Twice the difference of the log-likelihoods tests uniform DIF (model 2 against 1), non-uniform DIF (3 against 2) or both (3 against 1, 2 degrees of freedom). The effect size is the difference in Nagelkerke's R squared.
+Three logistic models of the answer to one item: total score; score and group; score, group and their product. Twice the difference of the log-likelihoods tests uniform DIF (model 2 against 1), non-uniform DIF (3 against 2) or both (3 against 1, 2 degrees of freedom). The effect size is the difference in Nagelkerke's R squared, for both kinds together. By the limits of Jodoin and Gierl it is negligible (A) below 0.035 or if the test is not significant, moderate (B) below 0.07, and large (C) from there.
 
 [Data and code](logistic_regression_dif.R). Source: Swaminathan and Rogers (1990), Journal of Educational Measurement. Jodoin and Gierl (2001), Applied Measurement in Education.
 
@@ -309,7 +314,8 @@ Answer:
 
 - uniform: **76.4705, 0.2164, 0.6842** (within 0.02)
 - nonuniform: **0.0237, 28.8844, 1.5395** (within 0.02)
-- r2 change both: **0.0612, 0.0243, 0.0018** (within 0.001)
+- r2 change: **0.0612, 0.0243, 0.0018** (within 0.001)
+- size with 1 for A and 2 for B: **2, 1, 1** (within 0.5)
 
 No calculation by hand: R itself, a maximum likelihood search written for this and difR agree to four digits. Large values are expected for the uniform test of i1 and the non-uniform test of i2 only.
 
@@ -320,6 +326,23 @@ Caught:
 - tests both kinds at once and calls it uniform (1,400 times the tolerance off)
 - Wald tests, without saying so (310 times the tolerance off)
 - no matching on ability (1,000 times the tolerance off)
+- limits of Zumbo and Thomas (0.13 and 0.26) (2 times the tolerance off)
+
+### A large difference
+
+Answer:
+
+- r2 change of i1: **0.1612** (within 0.001)
+- size with 3 for C: **3** (within 0.5)
+
+No calculation by hand: R itself and difR agree. The change is above 0.07, so the difference is large (C). By the limits of Zumbo and Thomas it would be moderate.
+
+Agree: stats::glm; difR::difLogistic.
+
+Caught:
+
+- limits of Zumbo and Thomas (0.13 and 0.26) (2 times the tolerance off)
+- R squared of Cox and Snell (45 times the tolerance off)
 
 ### To keep in mind
 
@@ -327,9 +350,9 @@ Caught:
 - With many people, tiny differences are significant. Report the change in R squared too.
 - With non-uniform DIF, the test of uniform DIF alone can miss the item, as for i2 here.
 
-### For the review
+### Decided
 
-- **Question 7.** Which limits for the change in Nagelkerke's R squared should be the default: 0.035 and 0.07 (Jodoin and Gierl) or 0.13 and 0.26 (Zumbo and Thomas)? The draft checks the change itself, not the limits.
+- **7. Which limits for the change in Nagelkerke's R squared should be the default?** 0.035 and 0.07, by Jodoin and Gierl.
 
 ## Number of factors by parallel analysis
 
@@ -382,18 +405,19 @@ Caught:
 
 ### To keep in mind
 
+- For binary and ordinal items no rule is accepted by everyone. Name the rule, say that it is one of several, and show the eigenvalues next to the number.
 - Comparing the eigenvalues of common factors, above all with tetrachoric correlations, often gives too many factors in binary data.
 - Horn's rule can give too few when factors correlate highly or have few items.
 - Results depend on random numbers. Near the border, two runs can differ.
 - Eigenvalues larger than 1 is not parallel analysis and gives too many factors in long tests.
 
-### For the review
+### Decided
 
-- **Question 8.** Is Horn's rule on principal components the right default for binary and ordinal items, or do you prefer another variant? The draft uses it.
+- **8. Is Horn's rule on principal components the right default for binary and ordinal items?** Perhaps not, but there is no other strong candidate. It stays until a better one is found.
 
 ## Rasch model
 
-The log odds of a right answer are ability minus difficulty. Difficulties are compared after setting their mean to 0.
+The log odds of a right answer are ability minus difficulty. Difficulties are compared after setting their mean to 0. Estimation is marginal (ability is normal) unless asked otherwise.
 
 [Data and code](rasch_model.R). Source: Rasch (1960), Probabilistic Models for Some Intelligence and Attainment Tests. Andersen (1970), Journal of the Royal Statistical Society B, on conditional estimation.
 
@@ -417,9 +441,9 @@ Caught:
 
 Answer:
 
-- difficulty: **-1.327, -1.174, -0.904, -0.313, -0.07, 0.112, 0.421, 0.692, 1.161, 1.401** (within 0.03)
+- difficulty: **-1.325, -1.173, -0.904, -0.314, -0.071, 0.11, 0.42, 0.692, 1.163, 1.402** (within 0.03)
 
-No calculation by hand: conditional (eRm) and marginal estimates (mirt, TAM) differ by at most 0.005. All are within 0.18 of the true difficulties, as expected with a thousand people.
+No calculation by hand: the marginal estimates of mirt and TAM agree to 0.0001. Conditional estimates (eRm) differ by at most 0.005, so they pass too. All are within 0.18 of the true difficulties, as expected with a thousand people.
 
 Agree: eRm::RM (conditional); mirt (marginal); TAM::tam.mml (marginal).
 
@@ -435,9 +459,9 @@ Caught:
 - Joint maximum likelihood without a correction spreads the difficulties too far, by about k / (k - 1) for k items.
 - People with no or all answers right have no finite maximum likelihood estimate of ability.
 
-### For the review
+### Decided
 
-- **Question 9.** Should conditional or marginal estimation be the default? The draft accepts both, because they agree within the tolerance.
+- **9. Should conditional or marginal estimation be the default?** Marginal.
 
 ## Two-parameter logistic model
 
@@ -508,9 +532,9 @@ Caught:
 - With all or no answers right, maximum likelihood gives no finite ability. EAP does, but pulls it towards 0.
 - The sign of a can turn around for the whole test. Check that most items have a positive a.
 
-### For the review
+### Decided
 
-- **Question 10.** Should the constant 1.7 be left out by default? The draft says yes.
+- **10. Should the constant 1.7 be left out by default?** Yes.
 
 ## Graded response model
 
@@ -552,19 +576,39 @@ Caught:
 - generalized partial credit model (20 times the tolerance off)
 - intercepts instead of thresholds (73 times the tolerance off)
 
+### A category that nobody chose
+
+Answer:
+
+- a: **0.943, 1.02, 1.364, 1.911, 1.081** (within 0.05)
+- first threshold: **-1.488, -1.296, -0.822, -0.97, -1.765** (within 0.05)
+- second threshold: **-0.006, 0.159, 0.369, -0.008, -0.348** (within 0.05)
+- third threshold: **1.43, missing, 1.301, 0.98, 1.155** (within 0.05)
+- and a warning
+
+No calculation by hand: mirt and ltm agree after i2 is renumbered from 0, 1, 3 to 0, 1, 2. i2 then has two thresholds, close to its first two in the second case. The package has to warn.
+
+Agree: renumbered, then mirt; renumbered, then ltm::grm.
+
+Caught:
+
+- renumbered without a warning (no warning)
+- leaves a gap at the second threshold (missing where a number belongs, or the other way round)
+- leaves out the item (missing where a number belongs, or the other way round)
+
 ### To keep in mind
 
 - The graded response and the partial credit model give similar curves but other parameters. Do not compare thresholds between them.
-- Categories that nobody chose shift the numbering of the thresholds. Report them.
+- After categories are renumbered, the thresholds have new meanings. The warning has to name the items and the categories.
 - The lowest category may be coded 0 or 1. Both must give the same result.
 
-### For the review
+### Decided
 
-- **Question 11.** Should empty categories be merged with a warning, or stop with an error? The draft has no such case yet.
+- **11. Should empty categories be merged with a warning, or stop with an error?** Merged with a warning: the categories that were chosen are renumbered without a gap.
 
 ## Explanatory item response model for ordered answers
 
-Partial credit model: the log odds of category k against k - 1 are ability plus a step k that all items share, plus the effects of person and item characteristics. Ability is normal around 0. Positive effects make higher answers more likely.
+Partial credit model: the log odds of category k against k - 1 are ability plus a step k that all items share, plus the effects of person and item characteristics. Ability is normal around 0. Positive effects make higher answers more likely, as in lme4 and eirm. Items get no random effect unless asked for.
 
 [Data and code](explanatory_irt.R). Source: Masters (1982), Psychometrika. De Boeck and Wilson (2004), Explanatory Item Response Models.
 
@@ -583,25 +627,41 @@ Agree: own maximum likelihood; TAM::tam.mml with a design for the steps.
 
 Caught:
 
+- pairs of categories, without calling it an approximation (7.7 times the tolerance off)
 - every item has steps of its own as well (35 times the tolerance off)
 - cumulative instead of neighbouring categories (25 times the tolerance off)
 - ignores that answers of a person belong together (49 times the tolerance off)
 - effects on difficulty instead of easiness (68 times the tolerance off)
 
-For you to decide:
+### The same data, with the approximation by pairs of categories
 
-- pairs of categories as separate answers (7.7 times the tolerance off)
+Answer:
+
+- wording: **0.6577** (within 0.025)
+- group: **0.5764** (within 0.025)
+- step: **0.5185, -0.4646** (within 0.025)
+- sd of ability: **0.8156** (within 0.025)
+
+No calculation by hand: a maximum likelihood search written for this and lme4 agree to 0.0001. The faster calculation that lme4 uses by default (Laplace) differs by up to 0.021. All effects are smaller than in the first case, which has the full model.
+
+Agree: own maximum likelihood; lme4::glmer; lme4::glmer with its default (Laplace).
+
+Caught:
+
+- effects on difficulty instead of easiness (53 times the tolerance off)
+- steps compared with all lower categories (23 times the tolerance off)
 
 ### To keep in mind
 
+- Pairs of neighbouring categories in a logistic mixed model are an approximation. A package that uses them has to say so in its documentation and with its results.
 - If every item has steps of its own, an item characteristic explains nothing that is left. The model must do without them, or treat items as random.
 - State the direction: here a positive effect means easier, or more agreement.
 - Say which categories are compared: neighbouring ones (partial credit) or all lower against all higher ones (graded).
 - Items never fit their characteristics perfectly. Without a random effect for items, the standard errors of item effects are too small.
 
-### For the review
+### Decided
 
-- **Question 12.** A common shortcut splits each answer into pairs of neighbouring categories and fits a logistic mixed model to them. In this case it gives smaller effects (0.66 and 0.58 instead of 0.71 and 0.60) and a smaller spread of ability (0.82 instead of 0.97) than the full model. Should it count as right, as wrong, or as an approximation that has to be named? The draft leaves it open.
-- **Question 13.** Should items get a random effect by default? The draft does without.
-- **Question 14.** Should a positive effect mean an easier item? The draft says yes.
+- **12. Pairs of neighbouring categories in a logistic mixed model give smaller effects than the full model. Do they count as right, as wrong, or as an approximation?** As an approximation that has to be named. The second case has its numbers.
+- **13. Should items get a random effect by default?** No.
+- **14. Should a positive effect mean an easier item?** Yes, if the model is estimated as in eirm or lme4.
 

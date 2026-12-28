@@ -82,13 +82,15 @@ list(
     )
   ),
   warnings = c(
+    "For binary and ordinal items no rule is accepted by everyone. Name the rule, say that it is one of several, and show the eigenvalues next to the number.",
     "Comparing the eigenvalues of common factors, above all with tetrachoric correlations, often gives too many factors in binary data.",
     "Horn's rule can give too few when factors correlate highly or have few items.",
     "Results depend on random numbers. Near the border, two runs can differ.",
     "Eigenvalues larger than 1 is not parallel analysis and gives too many factors in long tests."
   ),
-  questions = c(
-    "Is Horn's rule on principal components the right default for binary and ordinal items, or do you prefer another variant? The draft uses it."
+  decisions = c(
+    "Is Horn's rule on principal components the right default for binary and ordinal items?" =
+      "Perhaps not, but there is no other strong candidate. It stays until a better one is found."
   ),
   sources = "Horn (1965), Psychometrika."
 )

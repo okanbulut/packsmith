@@ -99,6 +99,9 @@ list(
     "With all or no answers right, maximum likelihood gives no finite ability. EAP does, but pulls it towards 0.",
     "The sign of a can turn around for the whole test. Check that most items have a positive a."
   ),
-  questions = c("Should the constant 1.7 be left out by default? The draft says yes."),
+  decisions = c(
+    "Should the constant 1.7 be left out by default?" =
+      "Yes."
+  ),
   sources = "Birnbaum (1968), in Statistical Theories of Mental Test Scores, by Lord and Novick."
 )

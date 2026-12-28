@@ -1,7 +1,7 @@
 list(
   method = "cronbach_alpha",
   title = "Coefficient alpha",
-  definition = "k / (k - 1) * (1 - sum of the item variances / variance of the total score), for k items.",
+  definition = "k / (k - 1) * (1 - sum of the item variances / variance of the total score), for k items. The variance of the total is the sum of all variances and covariances. With missing answers, each of them uses everyone who gave the answers it needs.",
   cases = list(
     list(
       name = "Five people, three items, by hand",
@@ -63,30 +63,40 @@ list(
       )
     ),
     list(
-      name = "Missing answers: only people who answered everything",
+      name = "Missing answers: everyone counts",
       data = quote({
         x <- cbind(i1 = c(1, 2, 3, 4, 5, 5, NA), i2 = c(2, 1, 4, 3, 5, NA, 1), i3 = c(1, 3, 2, 5, 4, 1, 4))
       }),
-      truth = c(alpha = 57 / 68),
+      truth = c(alpha = 0.6756),
       within = 0.001,
-      working = "The first five people are those of the first case, so alpha is the same.",
+      working = "Each variance uses everyone who answered the item, and each covariance everyone who answered both items. The variances are 8/3, 8/3 and 52/21, together 7.8095. The covariances are 2 (five people), 14/15 (six) and 4/15 (six), together 3.2. The variance of the total is 7.8095 + 2 * 3.2 = 14.2095. 3/2 * (1 - 7.8095/14.2095) = 0.6756.",
       right = list(
-        "own formula" = function(d) { x <- na.omit(d$x); 3 / 2 * (1 - sum(apply(x, 2, var)) / var(rowSums(x))) },
-        "psych::alpha, complete cases" = function(d) psych::alpha(na.omit(d$x))$total$raw_alpha
+        "own formula, pair by pair" = function(d) {
+          x <- d$x; v <- c <- 0
+          for (i in 1:3) for (j in 1:3) {
+            both <- !is.na(x[, i]) & !is.na(x[, j]); p <- x[both, i]; q <- x[both, j]
+            s <- sum((p - mean(p)) * (q - mean(q))) / (sum(both) - 1); if (i == j) v <- v + s; c <- c + s
+          }
+          3 / 2 * (1 - v / c)
+        },
+        "psych::alpha" = function(d) psych::alpha(d$x, warnings = FALSE)$total$raw_alpha
       ),
       wrong = list(
-        "counts a missing answer as 0" = function(d) { x <- d$x; x[is.na(x)] <- 0; 3 / 2 * (1 - sum(apply(x, 2, var)) / var(rowSums(x))) },
-        "pairwise, without saying so" = function(d) psych::alpha(d$x)$total$raw_alpha
+        "leaves out people with a missing answer" = function(d) { x <- na.omit(d$x); 3 / 2 * (1 - sum(apply(x, 2, var)) / var(rowSums(x))) },
+        "leaves them out of the total only (ltm)" = function(d) ltm::cronbach.alpha(d$x, na.rm = TRUE)$alpha,
+        "counts a missing answer as 0" = function(d) { x <- d$x; x[is.na(x)] <- 0; 3 / 2 * (1 - sum(apply(x, 2, var)) / var(rowSums(x))) }
       )
     )
   ),
   warnings = c(
     "Alpha equals the reliability only if all items measure one trait equally well. Otherwise it is usually too low, and with correlated errors it can be too high.",
+    "Packages disagree about missing answers: for the last case psych gives 0.676 and ltm 0.811. Say how many people had one, and what was done.",
     "Raw and standardized alpha differ when items have different variances. Say which one is returned.",
     "A negative alpha usually means that an item was not reversed. Report it, and never reverse items silently."
   ),
-  questions = c(
-    "Should people with a missing answer be left out by default? The draft says yes. psych::alpha() uses all pairs instead."
+  decisions = c(
+    "Should people with a missing answer be left out by default?" =
+      "No. The cases use all answers that exist, pair by pair, as psych::alpha() does."
   ),
   sources = "Cronbach (1951), Psychometrika."
 )

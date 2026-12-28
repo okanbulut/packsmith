@@ -15,7 +15,11 @@ quiet <- function(code) {
 
 try_one <- function(case, data, kind, name) {
   problem <- if (all(is.na(case$truth))) "the case has no answer yet" else ""
-  value <- tryCatch(as.numeric(unlist(quiet(case[[kind]][[name]](data)))), error = function(e) {
+  warned <- FALSE
+  value <- tryCatch(as.numeric(unlist(quiet(withCallingHandlers(
+    case[[kind]][[name]](data),
+    warning = function(w) if (!is.null(case$warns) && grepl(case$warns, conditionMessage(w))) warned <<- TRUE
+  )))), error = function(e) {
     problem <<- conditionMessage(e)
     rep(NA_real_, length(case$truth))
   })
@@ -27,11 +31,13 @@ try_one <- function(case, data, kind, name) {
   # Missing is right only where the answer of the case is missing too.
   gap[is.na(gap)] <- ifelse(is.na(value) == is.na(case$truth), 0, Inf)[is.na(gap)]
   off <- max(gap / case$within)
-  expected <- switch(kind, right = off <= 1, wrong = off > 1, undecided = TRUE)
+  # Some cases ask for a warning too. The right numbers without it are a mistake.
+  silent <- !is.null(case$warns) && !warned
+  agrees <- off <= 1 && !silent
   data.frame(
-    case = case$name, kind = kind, calculation = name, agrees = off <= 1,
-    as_expected = expected && problem == "", times_the_tolerance = signif(off, 2),
-    problem = problem
+    case = case$name, kind = kind, calculation = name, agrees = agrees,
+    as_expected = agrees == (kind == "right") && problem == "", times_the_tolerance = signif(off, 2),
+    warning_missing = silent, problem = problem
   )
 }
 
@@ -41,7 +47,7 @@ check_method <- function(file) {
   do.call(rbind, lapply(method$cases, function(case) {
     data <- new.env(parent = globalenv())
     eval(case$data, data)
-    todo <- unlist(lapply(c("right", "wrong", "undecided"), function(kind) {
+    todo <- unlist(lapply(c("right", "wrong"), function(kind) {
       lapply(names(case[[kind]]), function(name) list(kind, name))
     }), recursive = FALSE)
     out <- do.call(rbind, lapply(todo, function(x) try_one(case, data, x[[1]], x[[2]])))
