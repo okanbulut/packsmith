@@ -179,7 +179,7 @@
     "definition": "k / (k - 1) * (1 - sum of the item variances / variance of the total score), for k items. The variance of the total is the sum of all variances and covariances. With missing answers, each of them uses everyone who gave the answers it needs.",
     "keep_in_mind": [
       "Alpha equals the reliability only if all items measure one trait equally well. Otherwise it is usually too low, and with correlated errors it can be too high.",
-      "Packages disagree about missing answers: for the last case psych gives 0.676 and ltm 0.811. Say how many people had one, and what was done.",
+      "Packages disagree about missing answers: psych uses all pairs of answers, ltm takes the variance of the total score only from people without a missing answer. Say how many people had one, and what was done.",
       "Raw and standardized alpha differ when items have different variances. Say which one is returned.",
       "A negative alpha usually means that an item was not reversed. Report it, and never reverse items silently."
     ],

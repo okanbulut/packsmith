@@ -361,7 +361,7 @@ write_package <- function(plan, chat, dir) {
   }
   ask <- with_definitions(prompt(
     "code.md", plan = plan_as_text(plan), help = help_as_text(plan, planned_uses(plan))
-  ), plan$methods)
+  ), plan$methods, follow = TRUE)
   files <- ask_for_code(chat, ask, plan)
   plan <- without_unused(plan, files)
 

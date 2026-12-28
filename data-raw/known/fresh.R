@@ -86,9 +86,18 @@ fresh <- list(
       tab <- table(factor(group[keep], c("reference", "focal")), factor(x[keep, j], 1:0), total[keep])
       tab <- tab[, , apply(tab, 3, sum) > 1]
       test <- function(correct) unname(mantelhaen.test(tab, correct = correct)$statistic)
-      c(odds = unname(mantelhaen.test(tab)$estimate), corrected = test(TRUE), uncorrected = test(FALSE))
+      # Classes of ETS, with the variance of Robins, Breslow and Greenland.
+      n <- apply(tab, 3, sum)
+      r <- tab[1, 1, ] * tab[2, 2, ] / n
+      s <- tab[1, 2, ] * tab[2, 1, ] / n
+      p <- (tab[1, 1, ] + tab[2, 2, ]) / n
+      se <- 2.35 * sqrt(sum(p * r) / (2 * sum(r)^2) + sum(p * s + (1 - p) * r) / (2 * sum(r) * sum(s)) +
+                          sum((1 - p) * s) / (2 * sum(s)^2))
+      delta <- abs(2.35 * log(sum(r) / sum(s)))
+      size <- if (delta < 1 || delta / se < 1.96) 1 else if (delta >= 1.5 && (delta - 1) / se > 1.645) 3 else 2
+      c(odds = sum(r) / sum(s), corrected = test(TRUE), uncorrected = test(FALSE), size = size)
     }))
-    list(x = x, group = group, odds = stats[, 1], delta = -2.35 * log(stats[, 1]), chi = stats[, 2], chi_uncorrected = stats[, 3])
+    list(x = x, group = group, odds = stats[, 1], delta = -2.35 * log(stats[, 1]), chi = stats[, 2], chi_uncorrected = stats[, 3], size = c("A", "B", "C")[stats[, 4]])
   },
   "45" = function() {
     group <- rep(c("reference", "focal"), each = 600)
@@ -134,7 +143,7 @@ fresh <- list(
     m <- quiet(mirt::mirt(x, 1, "2PL", verbose = FALSE))
     k <- quiet(mirt::coef(m, simplify = TRUE, IRTpars = TRUE))$items
     list(x = x, a = unname(k[, "a"]), b = unname(k[, "b"]), eap = quiet(mirt::fscores(m, method = "EAP"))[, 1],
-         ml = quiet(mirt::fscores(m, method = "ML"))[, 1])
+         map = quiet(mirt::fscores(m, method = "MAP"))[, 1])
   },
   # Five categories. In the second data set nobody chose 3 in q4.
   "49" = function() {

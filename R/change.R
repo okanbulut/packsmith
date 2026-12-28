@@ -113,7 +113,7 @@ plan_change <- function(old, change, chat, con) {
     with_definitions(prompt(
       "change.md", rules = prompt("rules.md"), plan = plan_as_text(old),
       change = change, candidates = found$candidates, named = found$named_text
-    ), union(unlist(old$methods), found$methods)),
+    ), union(unlist(old$methods), found$methods), follow = TRUE),
     change_type(),
     read = function(reply) tidy_plan(merge_change(old, reply), found$named),
     problems_in = function(plan) c(change_problems(plan), plan_problems(plan, con, found$named)),
@@ -168,7 +168,7 @@ write_change <- function(path, plan, chat) {
         "change-code.md", functions = paste0(plan$touched, "()", collapse = ", "),
         code = paste0("### ", names(files), ".R\n\n", unlist(files), collapse = "\n\n")
       )
-    ), plan$methods)
+    ), plan$methods, follow = TRUE)
     new <- ask_for_code(chat, ask, plan, files[names(files) %in% stays])
     write_code(path, new[plan$touched])
   }

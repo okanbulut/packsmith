@@ -40,13 +40,14 @@ list_known_methods <- function() {
 }
 
 # What a prompt says about the methods of a plan. Nothing if there are none.
-with_definitions <- function(ask, methods) {
+# `follow` is for those who write the plan and the code.
+with_definitions <- function(ask, methods, follow = FALSE) {
   methods <- known_methods()[intersect(unlist(methods), names(known_methods()))]
   if (length(methods) == 0) return(ask)
   paste0(ask, "\n\n", prompt("definitions.md", definitions = paste(vapply(methods, function(m) {
     paste0("### ", m$title, "\n\n", m$definition, "\n\n",
            paste("-", unlist(m$keep_in_mind), collapse = "\n"))
-  }, ""), collapse = "\n\n")))
+  }, ""), collapse = "\n\n")), if (follow) paste0("\n\n", prompt("follow.md")))
 }
 
 # The objects that a case gives, made from its own code.
@@ -274,7 +275,7 @@ known_remarks <- function(results) {
       if (all > 0) {
         if (right == all && all == 2) "right on both test cases with known answers"
         else if (right == all) paste0("right on ", if (all > 1) "all ", count(all))
-        else if (all == 1) paste("wrong on", count(all))
+        else if (all == 1) paste("failed", count(all))
         else paste("right on only", right, "of", count(all))
       },
       if (any(slow)) paste(count(sum(slow)), "took too long")

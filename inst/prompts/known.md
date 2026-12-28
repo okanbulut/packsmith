@@ -22,7 +22,7 @@ Rules:
   Never calculate the quantity itself.
 - Choose the arguments so that the package does what the case describes. Each case has
   to finish within seconds: where the package repeats something at random, such as a
-  bootstrap or simulated data sets, ask for about 50 repetitions.
+  bootstrap or simulated data sets, ask for about 20 repetitions.
 - `returns`: the quantities that the package gives, by name. Leave out those that the
   plan does not promise, such as a test statistic that the package does not return.
 - `cannot`: only if the package gives none of the quantities, if the condition after

@@ -244,7 +244,7 @@ plan_package <- function(description, chat = NULL, con = NULL) {
     with_definitions(prompt(
       "plan.md", rules = prompt("rules.md"), candidates = found$candidates,
       named = found$named_text
-    ), found$methods),
+    ), found$methods, follow = TRUE),
     plan_type(),
     read = function(plan) tidy_plan(plan, found$named),
     problems_in = function(plan) plan_problems(plan, con, found$named),

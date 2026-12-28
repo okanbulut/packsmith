@@ -54,6 +54,18 @@ test_that("every case that comes with packsmith can be used", {
   }
 })
 
+test_that("the definitions give no answer away", {
+  for (method in known_methods()) {
+    text <- paste(c(method$definition, unlist(method$keep_in_mind)), collapse = " ")
+    written <- regmatches(text, gregexpr("[0-9]+\\.[0-9]{2,}", text))[[1]]
+    for (case in method$cases) for (quantity in case$asks) for (number in written) {
+      digits <- nchar(sub("^.*\\.", "", number))
+      expect_false(as.numeric(number) %in% abs(round(quantity$answer, digits)),
+                   label = paste(method$title, "mentions", number))
+    }
+  }
+})
+
 test_that("right numbers for a known answer are evidence, wrong ones outweigh a check", {
   expect_equal(known_label(average(), "list(mean = average(x))"), "recovered")
   expect_equal(known_label(average(), "list(mean = average(x))", checks = agrees), "matched")
@@ -203,6 +215,9 @@ test_that("everyone who plans, writes or checks is given the definition", {
   said <- testthat::capture_messages(utils::capture.output(make_package("Average scores", chat, ask = FALSE)))
   given <- grepl("The sum divided by the number.", chat$log$prompts, fixed = TRUE)
   expect_equal(given, c(FALSE, TRUE, TRUE, TRUE, TRUE))
+  # Only the authors of the plan and the code have to explain them to the user.
+  explain <- grepl("argument without a default value", chat$log$prompts, fixed = TRUE)
+  expect_equal(explain, c(FALSE, TRUE, TRUE, FALSE, FALSE))
   expect_match(chat$log$prompts[1], "toy_mean")
   expect_match(paste(said, collapse = ""), "right on a test case with a known answer")
   expect_match(my_packages()$evidence, "average: matched (right on a test case with a known answer)", fixed = TRUE)
@@ -280,6 +295,7 @@ test_that("a quantity that the package never returned can be left out, but not a
   results <- corrected("list(mean = average(x), sum = average(x))")
   expect_equal(results$results$failed, 1)
   expect_equal(nrow(results$revised), 0)
+  expect_equal(known_remarks(results)[["average"]], "failed a test case with a known answer")
 })
 
 test_that("a right answer counts when a planned check could not be run", {
