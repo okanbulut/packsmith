@@ -172,6 +172,18 @@ test_that("checks come from the plan alone and are saved per function", {
   expect_false(chat$log$conversation[1] == 1L)
 })
 
+test_that("a check that fails on purpose is sent back", {
+  plan <- list(functions = list(list(name = "average")))
+  code <- c('test_that("mean", {', "  expect_equal(average(c(1, 2, 6)), 3)", "  %s", "})")
+  problems <- function(line) {
+    code <- sprintf(paste(code, collapse = "\n"), line)
+    check_problems("test-average-1.R", code, "average", NULL, FALSE, plan)
+  }
+  expect_match(problems('fail("The plan does not say where the estimates are.")'), "always fails")
+  expect_match(problems('testthat::fail("Incomplete.")'), "always fails")
+  expect_length(problems("expect_gt(average(1:3), 0)"), 0)
+})
+
 test_that("a check that skips the comparison or the function is sent back", {
   toy <- local_toy_package(right)
   expect_bad <- function(reply, message) {

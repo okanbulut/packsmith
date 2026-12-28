@@ -568,6 +568,9 @@ check_problems <- function(file, code, fun, against, needs_na, plan) {
   }
   if (!fun %in% words) add("%s never calls %s().", file, fun)
   if (any(grepl("^skip", words))) add("%s skips a test.", file)
+  if ("fail" %in% words) {
+    add("%s calls fail(), so it always fails. Test only what the plan makes possible.", file)
+  }
   if (!is.null(against) && !against %in% paste0(used$package, "::", used$name)) {
     add("%s does not compare with %s().", file, against)
   }
