@@ -86,3 +86,14 @@ test_that("linear equating is recognised however a help page words it", {
     paste0("a::", c("one", "two", "three", "four"))
   )
 })
+
+test_that("observed score linking and equating counts as test equating", {
+  pages <- rbind(
+    function_row("a::one", "Observed Score Linking and Equating"),
+    function_row("a::two", "Equate", "Methods for observed-score linking and equating."),
+    function_row("a::three", "Linking observed scores to a database")
+  )
+  got <- tag_methods(pages, read_methods())
+  expect_equal(got$from_id[got$to_id == "test_equating"], c("a::one", "a::two"))
+  expect_false("linear_equating" %in% got$to_id)
+})

@@ -91,7 +91,7 @@ linear_equating,Linking and equating,linear equating|mean equating|tucker equati
 equipercentile_equating,Linking and equating,equipercentile
 kernel_equating,Linking and equating,kernel equating
 irt_linking,Linking and equating,stocking lord|haebara|mean sigma|mean mean|scale linking|irt linking|linking method|true score equating
-test_equating,Linking and equating,test equating|score equating|equating function|observed score equating
+test_equating,Linking and equating,test equating|score equating|equating function|observed score equating|observed score linking and equating
 vertical_scaling,Linking and equating,vertical scaling|vertical scale|concurrent calibration
 computerized_adaptive_testing,Adaptive testing,adaptive test|CAT
 item_selection_rule,Adaptive testing,next item|item selection|maximum fisher information|shadow test
