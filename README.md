@@ -118,9 +118,9 @@ How often the labels are right:
 | File size | 120 MB |
 | Time to build | 2 to 5 minutes |
 
-Measured on 2026-12-28. On 22 test questions with known good answers, a right
-answer was in the top 10 for 21, and on 36 further questions that the search was
-not tuned on, for 29. `data-raw/search-check.R` repeats this.
+Measured on 2026-12-28, the search on 2026-12-29. On 22 test questions with known
+good answers, a right answer was in the top 10 for all 22, and on 36 further questions
+that the search was not tuned on, for 29. `data-raw/search-check.R` repeats this.
 
 The links between functions come from the source code of 4,057 CRAN packages: the
 psychometric ones and all that need one of them. packsmith uses the links in three ways:

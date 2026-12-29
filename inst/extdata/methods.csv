@@ -87,7 +87,7 @@ lord_raju_dif,Differential item functioning,lord's chi|raju's area|area between 
 standardization_dif,Differential item functioning,standardization dif|standardized p difference|dorans
 differential_test_functioning,Differential item functioning,differential test functioning|DTF
 dif_purification,Differential item functioning,item purification|anchor selection|anchor item
-linear_equating,Linking and equating,linear equating|mean equating|tucker equating|levine equating
+linear_equating,Linking and equating,linear equating|mean equating|tucker equating|levine equating|linear method of equating|linear method of test equating|mean method of equating|mean method of test equating
 equipercentile_equating,Linking and equating,equipercentile
 kernel_equating,Linking and equating,kernel equating
 irt_linking,Linking and equating,stocking lord|haebara|mean sigma|mean mean|scale linking|irt linking|linking method|true score equating

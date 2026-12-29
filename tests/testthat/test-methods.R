@@ -70,3 +70,19 @@ test_that("the words of a method must stand next to each other", {
   )
   expect_equal(tag_methods(together, methods)$from_id, paste0("a::", c("one", "two", "three", "four")))
 })
+
+test_that("linear equating is recognised however a help page words it", {
+  pages <- rbind(
+    function_row("a::one", "The linear method of equating"),
+    function_row("a::two", "Equate", "The linear method of test equating."),
+    function_row("a::three", "The mean method of equating"),
+    function_row("a::four", "Equate", "The mean method of test equating."),
+    function_row("a::five", "The equipercentile method of equating"),
+    function_row("a::six", "Linear methods for regression")
+  )
+  got <- tag_methods(pages, read_methods())
+  expect_equal(
+    got$from_id[got$to_id == "linear_equating"],
+    paste0("a::", c("one", "two", "three", "four"))
+  )
+})
