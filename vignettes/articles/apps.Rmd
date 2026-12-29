@@ -9,8 +9,7 @@ labels. The work counts towards the usage limits of your plan.
 
 <div class="alert alert-warning">
 **This is new.** packsmith's own tests cover it, and both apps connect to it. So far,
-one package has been made, kept and used in Claude Code, and none in Codex. If something goes
-wrong, please
+one package has been made and kept in each app. If something goes wrong, please
 [tell us](https://github.com/okanbulut/packsmith/issues).
 </div>
 
