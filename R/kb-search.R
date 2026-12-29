@@ -1,6 +1,6 @@
 # How much each signal counts. Chosen with data-raw/search-check.R.
 search_weights <- list(
-  name = 4, title = 5, body = 1, method = 0.5, users = 0.05, calls = 0.2, demote = 0.5
+  name = 4, title = 5, body = 1, method = 0.5, users = 0.1, calls = 0.4, demote = 0.5
 )
 
 stop_words <- c(
@@ -14,6 +14,42 @@ stop_words <- c(
 query_words <- function(query) {
   words <- strsplit(tolower(gsub("[^[:alnum:]]+", " ", query)), " ")[[1]]
   setdiff(unique(words[nzchar(words)]), stop_words)
+}
+
+# The index keeps only the stem of a word, so that "scores" finds "score". These words share
+# a stem but mean different things in psychometrics. Each row is one stem.
+same_stem <- list(
+  c("equat(e|es|ed|ing|ings)", "equations?"),
+  c("discriminat(e|es|ed|ing|ion|ions)", "discriminants?"),
+  c("ordinal", "ordinations?"),
+  c("covariances?", "covariates?"),
+  c("correspondences?", "correspond(s|ed|ing)?"),
+  c("persons?", "personal", "personality"),
+  c("indices", "indicators?", "indicat(e|es|ed|ing|ion|ions)"),
+  c("general|generally|generali[sz](e|es|ed|ing|ation|ations)", "generat(e|es|ed|ing|ion|or|ors)", "generic")
+)
+
+# The meanings a word can be told apart by: a pattern for its own, or nothing.
+own_meaning <- function(word) {
+  patterns <- unlist(same_stem)
+  patterns[vapply(patterns, function(p) grepl(paste0("^(", p, ")$"), word), logical(1))]
+}
+
+# Take back what a word of the query added to the texts that only hold another word with
+# the same stem. The relevance of a text is the sum over the words, so this is exact.
+without_mixups <- function(text, words, con, w) {
+  for (word in words) {
+    own <- own_meaning(word)
+    if (length(own) == 0) next
+    alone <- DBI::dbGetQuery(con, "
+      SELECT id, name || ' ' || title || ' ' || body AS words,
+        -bm25(search, 0, ?, ?, ?) AS relevance FROM search WHERE search MATCH ?",
+      list(w$name, w$title, w$body, paste0('"', word, '"')))
+    alone <- alone[!grepl(paste0("(?i)(?<![a-z])(", own, ")(?![a-z])"), alone$words, perl = TRUE), ]
+    at <- match(text$id, alone$id)
+    text$relevance <- text$relevance - ifelse(is.na(at), 0, alone$relevance[at])
+  }
+  text[text$relevance > 1e-9, ]
 }
 
 # Methods whose synonyms appear in the query.
@@ -76,6 +112,7 @@ kb_search <- function(query, n = 10, package = NULL, con = NULL) {
     ORDER BY relevance DESC LIMIT 500",
     list(w$name, w$title, w$body, paste0('"', words, '"', collapse = " OR "), within)
   )
+  text <- without_mixups(text, words, con, w)
   methods <- query_methods(query, con)
   linked <- DBI::dbGetQuery(con, "
     SELECT from_id AS id, COUNT(*) AS shared FROM edges
@@ -102,12 +139,14 @@ kb_search <- function(query, n = 10, package = NULL, con = NULL) {
     WHERE f.id = ?", list(found$id))
   found <- merge(found, info, by = "id")
 
-  # Relevance of the words, then shared methods, then how many packages need this one,
-  # and call this very function. Data sets, overview pages and internal helpers come later.
+  # How well the words and methods fit. How many packages need this one, and call this very
+  # function, counts only as far as it fits, or popular functions come up in every search.
+  # Data sets, overview pages and internal helpers come later.
   aside <- !nzchar(found$callable) | grepl("^\\(?internal", found$title, ignore.case = TRUE)
-  found$score <- found$relevance / best +
-    w$method * pmin(found$shared, 3) / max(1, min(length(methods), 3)) +
-    w$users * log1p(found$users) + w$calls * log1p(found$used_by) - w$demote * aside
+  fit <- found$relevance / best +
+    w$method * pmin(found$shared, 3) / max(1, min(length(methods), 3))
+  popular <- w$users * log1p(found$users) + w$calls * log1p(found$used_by)
+  found$score <- fit + popular * fit / max(fit) - w$demote * aside
   found$methods[is.na(found$methods)] <- ""
   found <- found[order(-found$score, found$id), ]
   found$score <- round(found$score, 3)

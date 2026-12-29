@@ -97,6 +97,47 @@ test_that("a widely used package wins when two functions match equally", {
   expect_equal(kb_search("tetrachoric correlation", con = con)$id[1], "bbb::f")
 })
 
+test_that("being popular does not make up for a poor match", {
+  con <- local_kb()
+  packages <- rbind(package_row("MASS"), package_row("eq"))
+  packages$depends <- list(character(), character())
+  kb_fill(con, packages, rbind(
+    function_row("MASS::glm.nb", "Negative binomial generalized linear model", "", "|glm.nb|"),
+    function_row("MASS::other", "Something else", "", "|other|"),
+    function_row("eq::lin", "Put two test forms on one linear scale by equating", "", "|lin|"),
+    function_row("eq::a", "Plot a histogram", "", "|a|"),
+    function_row("eq::b", "Read answers from a file", "", "|b|")
+  ))
+  callers <- data.frame(
+    from_id = paste0("caller", 1:600), type = "uses", to_id = "MASS::glm.nb", evidence = ""
+  )
+  kb_add(con, "edges", callers)
+  # Only one word of the question fits the popular function.
+  got <- kb_search("linear scale equating of test forms", con = con)
+  expect_equal(got$id[1:2], c("eq::lin", "MASS::glm.nb"))
+  expect_equal(kb_search("generalized linear model", con = con)$id[1], "MASS::glm.nb")
+})
+
+test_that("words with the same stem but another meaning are not mixed up", {
+  con <- local_kb()
+  packages <- package_row("aaa")
+  packages$depends <- list(character())
+  kb_fill(con, packages, rbind(
+    function_row("aaa::system", "Linear equation system", "", "|system|"),
+    function_row("aaa::forms", "Put scores on a linear scale", "Several designs for equated forms.", "|forms|"),
+    function_row("aaa::lda", "Discriminant analysis", "", "|lda|"),
+    function_row("aaa::items", "Difficulties and discriminations of items", "", "|items|"),
+    function_row("aaa::plot", "Draw a histogram", "", "|plot|")
+  ))
+  # "equating", "equated" and "equation" share a stem in the index.
+  expect_equal(kb_search("equating", con = con)$id, "aaa::forms")
+  expect_equal(kb_search("structural equations", con = con)$id, "aaa::system")
+  expect_equal(kb_search("linear equating", con = con)$id[1], "aaa::forms")
+  expect_equal(kb_search("Item discrimination", con = con)$id, "aaa::items")
+  # A word that is found counts no less when the question holds others.
+  expect_setequal(kb_search("equating and discriminant", con = con)$id, c("aaa::forms", "aaa::lda"))
+})
+
 test_that("which function calls which is stored, and what no longer exists is left out", {
   con <- local_graph()
   got <- DBI::dbGetQuery(con, "SELECT * FROM edges WHERE type IN ('uses', 'calls') ORDER BY type, from_id")

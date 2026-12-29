@@ -246,4 +246,22 @@ Then the rule "a right method must pass in nearly every sample" went into `rules
 
 - so the right answer comes higher, but no more questions are answered. Some wrong links had helped by accident: "linear equating" is no longer found, because the help page of `equate::equate` does not use these words. Relations between methods (linear equating is a kind of test equating) could solve that
 - 29 December 2026: they do not, a trial showed. The cause was missing names: help pages say "the linear method of equating". With four names added ("linear method of equating", "mean method of equating", and both with "test equating"), `SNSequate::lin.eq` and `SNSequate::mea.eq` are linked to linear equating, no other link changes, and "linear equating" is found at rank 5 (22 old questions: 22, 14, 0.77; the 36 new ones unchanged). The help page of `equate::equate` says "observed score linking and equating". That is a name for all equating, so it was added to test equating, not to linear equating: `equate::equate` moves from rank 27 to 2 for "test equating" and from 14 to 1 for "observed score equating", and stays at 19 for "linear equating" (scores on the test questions unchanged)
+
+### Unrelated functions near the top of a search (29 December 2026)
+
+"linear equating" found `MASS::glm.nb` and `MASS::lda` first. Two causes:
+
+1. Popularity was added to the score whatever the fit: `MASS::glm.nb` matched one word (0.43 of 1) and got 1.25 for its users. Now popularity counts in proportion to the fit, with weights twice as large (users 0.1, calls 0.4). Other forms tried on the 22 old questions: no popularity (17 found, 9 first), popularity times the words only, times the squared fit, and a limit on popularity. None was better.
+2. The index keeps the stems of words, so "equating" found "equation" and "discrimination" found "discriminant". For eight stems with several meanings (`same_stem` in `R/kb-search.R`, picked by hand from the 110 most frequent of the 282 stems that hold several different words) a word found only through the wrong meaning no longer counts.
+
+| | 22 old questions: top 10, first, mean reciprocal rank | 36 new questions | clearly unrelated in the top 5 of the new questions |
+|---|---|---|---|
+| before | 22, 14, 0.77 | 29, 16, 0.55 | 43 of 180 |
+| popularity in proportion to the fit | 21, 17, 0.84 | 31, 18, 0.62 | 23 of 180 |
+| and stems with several meanings | 21, 17, 0.85 | 31, 18, 0.62 | 22 of 180 |
+
+- "Unrelated" is a judgement: the results of the first two rows were judged mixed together, without knowing where each came from. The one new result of the third row was judged afterwards
+- the old question that is lost is "two parameter logistic model". `mirt::mirt` was at rank 10 only because it is popular. Now `exametrika::TwoPLM` and `psychotools::nplmodel` are among the first three. Both are right, but not in the list of good answers, which was left as it is
+- of 76 functions used in the stored builds, 50 instead of 52 are in the top 40 for the request (41 instead of 42 in the top 12). `lme4::VarCorr` and `lavaan::model.syntax` fall out: helpers that share few words with the request
+- still wrong: "average variance extracted and discriminant validity" (finds discriminant analysis, the same word) and "content validity ratio" (finds cross-validation)
 - a knowledge base from before is corrected when it is opened (16 seconds, once), without the internet. Versions of R and programs come only with a new `kb_build()`
