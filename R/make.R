@@ -1,4 +1,7 @@
-read_answer <- function(question) {
+# In an AI app, `session$person` takes the question there. It also gets what the person
+# sees above the question, because the app does not show what R prints.
+read_answer <- function(question, shown = NULL) {
+  if (is.function(session$person)) return(session$person(question, shown = shown))
   if (!interactive()) {
     cli::cli_abort(c(
       "This needs an answer from you: {question}",
@@ -8,8 +11,12 @@ read_answer <- function(question) {
   trimws(readline(paste0(question, " ")))
 }
 
-# Ask until one of the choices is given; the first letter is enough.
-choose <- function(question, choices) {
+# Ask until one of the choices is given; the first letter is enough. `consent` marks a
+# yes that lets packsmith do something on this computer.
+choose <- function(question, choices, shown = NULL, consent = FALSE) {
+  if (is.function(session$person)) {
+    return(session$person(question, choices, shown, consent))
+  }
   repeat {
     answer <- tolower(read_answer(paste0(question, " (", paste(choices, collapse = " / "), ")")))
     hit <- if (nzchar(answer)) choices[startsWith(choices, answer)]
@@ -78,16 +85,24 @@ install_from_cran <- function(packages) {
 #'   Mahalanobis distance and response time, with a plot")
 #' }
 make_package <- function(description, chat = NULL, ask = interactive()) {
+  built <- build_package(description, chat, ask)
+  if (is.null(built)) {
+    cli::cli_inform("Cancelled. Nothing was built.")
+    return(invisible(NULL))
+  }
+  report(built$plan, built$done, built$started, built$path)
+  invisible(built$path)
+}
+
+# NULL if the person cancels.
+build_package <- function(description, chat, ask) {
   con <- kb_open()
   on.exit(DBI::dbDisconnect(con))
   chat <- get_chat(chat)
   started <- Sys.time()
 
   plan <- agree_on_plan(description, chat, con, ask)
-  if (is.null(plan)) {
-    cli::cli_inform("Cancelled. Nothing was built.")
-    return(invisible(NULL))
-  }
+  if (is.null(plan)) return(NULL)
 
   coder <- fresh_chat(chat)
   cli::cli_inform(c(">" = "Writing the code"))
@@ -98,10 +113,7 @@ make_package <- function(description, chat = NULL, ask = interactive()) {
     cli::cli_inform(c("!" = "The AI cannot write this as planned, so packsmith plans again.
                              It says: {path$reason}"))
     plan <- plan_around(plan, path$reason, chat, con, ask)
-    if (is.null(plan)) {
-      cli::cli_inform("Cancelled. Nothing was built.")
-      return(invisible(NULL))
-    }
+    if (is.null(plan)) return(NULL)
     coder <- fresh_chat(chat)
     cli::cli_inform(c(">" = "Writing the code"))
     path <- write_package(plan, coder, draft_dir())
@@ -111,8 +123,7 @@ make_package <- function(description, chat = NULL, ask = interactive()) {
   plan <- write_checks(plan, chat, path)
   write_known(plan, chat, path)
   done <- finish_build(plan, chat, coder, path, approver(ask))
-  report(plan, done, started, path)
-  invisible(path)
+  list(plan = plan, done = done, started = started, path = path)
 }
 
 # Install what the plan needs, and see what the reused functions really return.
@@ -209,13 +220,13 @@ agree_on_plan <- function(description, chat, con, ask, old = NULL) {
       }
       print(plan)
       description <- paste0(
-        description, "\n\nQuestion: ", plan$question, "\nAnswer: ", read_answer(">")
+        description, "\n\nQuestion: ", plan$question, "\nAnswer: ",
+        read_answer(">", shown = plan$question)
       )
       next
     }
-    cat("\n")
-    if (is.null(old)) print(plan) else print_change(plan, old)
-    cat("\n")
+    shown <- utils::capture.output(if (is.null(old)) print(plan) else print_change(plan, old))
+    cat("", shown, "", sep = "\n")
     if (!ask) {
       if (is.null(plan$existing)) {
         ready <- get_ready(plan, ask)
@@ -230,7 +241,8 @@ agree_on_plan <- function(description, chat, con, ask, old = NULL) {
       )
     }
     answer <- choose(
-      if (is.null(old)) "Build this?" else "Make this change?", c("yes", "change", "cancel")
+      if (is.null(old)) "Build this?" else "Make this change?",
+      c("yes", "change", "cancel"), shown = c(shown, "")
     )
     if (answer == "yes") {
       ready <- get_ready(plan, ask)
@@ -267,7 +279,7 @@ get_missing <- function(packages, ask) {
       if (others > 0) paste0(" and about ", others, " others that they need"),
       ". Install from CRAN?"
     )
-    if (choose(question, c("yes", "no")) == "yes") {
+    if (choose(question, c("yes", "no"), consent = TRUE) == "yes") {
       return(install_from_cran(packages))
     }
   }
@@ -285,13 +297,12 @@ approver <- function(ask) {
     code <- attr(findings, "scanned")
     if (any(vapply(accepted, identical, NA, code))) return(TRUE)
     if (!ask) return(FALSE)
-    cat("\nThis code does things you should know about:\n")
-    cat(sprintf(
-      "\n  %s\n    %s\n    %s, line %s\n", findings$reason,
+    shown <- c("This code does things you should know about:", sprintf(
+      "\n  %s\n    %s\n    %s, line %s", findings$reason,
       gsub("\n", "\n    ", findings$code), findings$path, findings$line
-    ), sep = "")
-    cat("\n")
-    if (choose("Run it?", c("yes", "no")) == "no") return(FALSE)
+    ), "")
+    cat("", shown, sep = "\n")
+    if (choose("Run it?", c("yes", "no"), shown, consent = TRUE) == "no") return(FALSE)
     accepted <<- c(accepted, list(code))
     TRUE
   }

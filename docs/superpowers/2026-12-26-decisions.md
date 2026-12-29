@@ -285,3 +285,14 @@ A draft of 73 statements was reviewed by the author of packsmith, who is a psych
 Found while testing the relations. If two plans in a row cannot be used, `ask_until_usable()` clears the conversation and repeats the instructions. Those in `plan.md` did not hold the request, which was only in the earlier question on what to search for. So the AI had to guess from the list of functions what was wanted. Now `plan.md` holds the request. `change_package()` was not affected, because `change.md` always held the change.
 
 - in the first 12 test plans the test setup had left out the request in the same way, so they were not used. All 24 plans cost about $0.35
+
+### packsmith inside Claude Code and Codex (29 December 2026)
+
+The design and what changed while building are in `specs/2026-12-29-mcp-design.md`. Tested without an AI: Claude Code and Codex both connect, and Codex lists all seven tools. The answers of a real build from before (coefficient alpha with a bootstrap interval) were handed in again over the connection, with the same result.
+
+- a build that nobody answers must stop even where packsmith carries on after an error (a check that cannot be written makes a function `unverified`, not the build fail). So the stop is a condition of its own that such places do not catch
+- a new helper does not know what an earlier one was asked. A follow-up question about checks repeats the conversation, others do not
+- R is started without the person's `.Rprofile`. One that prints would disturb the connection, and one of a project with renv would hide packsmith. Options set there do not apply in an app
+- apps may start R without a language setting (R then uses "C"). The server chooses UTF-8 itself, or names with accents would be damaged
+- an app that is killed leaves the build waiting for up to an hour, or until its folder is gone
+- not tested: a real AI in either app, Codex's own question before `get_consent`, and whether Claude Code always uses the helper

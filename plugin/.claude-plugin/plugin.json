@@ -1,0 +1,10 @@
+{
+  "name": "packsmith",
+  "description": "Describe a psychometric analysis and get a tested R package. Needs R and the R package packsmith.",
+  "author": {
+    "name": "Okan Bulut"
+  },
+  "homepage": "https://www.okanbulut.com/packsmith/",
+  "repository": "https://github.com/okanbulut/packsmith",
+  "license": "MIT"
+}

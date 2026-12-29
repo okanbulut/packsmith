@@ -31,7 +31,8 @@ Imports:
     withr,
     xml2
 Suggests: 
-    pkgload
+    pkgload,
+    processx
 Config/testthat/edition: 3
 Config/Needs/website: pkgdown, rmarkdown
 Roxygen: list(markdown = TRUE)

@@ -1,0 +1,14 @@
+{
+  "name": "packsmith",
+  "description": "Make checked R packages for psychometrics in Claude Code",
+  "owner": {
+    "name": "Okan Bulut"
+  },
+  "plugins": [
+    {
+      "name": "packsmith",
+      "source": "./plugin",
+      "description": "Describe a psychometric analysis and get a tested R package. Needs R and the R package packsmith."
+    }
+  ]
+}

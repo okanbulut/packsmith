@@ -244,7 +244,7 @@ local_answers <- function(..., env = parent.frame()) {
   answers <- list(...)
   asked <- new.env()
   asked$questions <- character()
-  local_mocked_bindings(read_answer = function(question) {
+  local_mocked_bindings(read_answer = function(question, ...) {
     if (length(answers) == 0) stop("No answer left for: ", question)
     asked$questions <- c(asked$questions, question)
     out <- answers[[1]]

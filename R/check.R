@@ -781,7 +781,7 @@ check_problems <- function(file, code, fun, against, needs_na, plan) {
 # After a change, `only` the checks of some functions are written.
 # Returns the plan, in which a check that could not be written counts as `none`.
 write_checks <- function(plan, chat, path, only = names_of(plan$functions)) {
-  chat <- fresh_chat(chat)
+  chat <- fresh_chat(chat, "checks")
   wanted <- which(vapply(plan$checks, function(check) {
     check$kind != "none" && check$fun %in% only
   }, NA))
@@ -991,7 +991,7 @@ rework_known <- function(dir, plan, failed, chat) {
   files <- check_file(failed$fun, failed$which)
   code <- vapply(file.path(dir, files), known_code, "")
   reply <- ask_ai(
-    fresh_chat(chat),
+    fresh_chat(chat, "checks"),
     prompt("recheck-known.md", plan = plan_as_text(plan), cases = paste0(
       "### ", files, "\n\n", vapply(cases, describe_case, ""), "\n\nThe code:\n\n", code,
       ifelse(nzchar(failed$crash), paste0("\n\nThis code has an error of its own: ", failed$crash), ""),
@@ -1031,7 +1031,7 @@ rework_checks <- function(dir, plan, failed, chat) {
   }, "")
   crashed <- nzchar(failed$crash)
   reply <- ask_ai(
-    fresh_chat(chat),
+    fresh_chat(chat, "checks"),
     prompt(
       "recheck.md", plan = plan_as_text(plan),
       tests = paste0(

@@ -83,7 +83,7 @@ test_that("dropping a kept package asks first, then removes every trace", {
   draft <- local_draft()
   keep_package("toypkg")
   expect_error(drop_package("toypkg"), "ask = FALSE")
-  local_mocked_bindings(read_answer = function(question) "no")
+  local_mocked_bindings(read_answer = function(question, ...) "no")
   drop_package("toypkg")
   expect_true(dir.exists(file.path(draft$lib, "toypkg")))
   drop_package("toypkg", ask = FALSE)

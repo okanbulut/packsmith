@@ -228,7 +228,7 @@ test_that("the question before an installation says how many packages come along
   asked <- NULL
   local_mocked_bindings(
     comes_with = function(packages) c(big = 20L, small = 0L)[packages],
-    choose = function(question, choices) {
+    choose = function(question, choices, ...) {
       asked <<- c(asked, question)
       "yes"
     },

@@ -46,6 +46,9 @@ reference:
 - title: Change it
   contents:
   - change_package
+- title: Use it in Claude Code or Codex
+  contents:
+  - connect_app
 - title: Search the knowledge base
   contents:
   - kb_build
@@ -56,6 +59,7 @@ articles:
   navbar: ~
   contents:
   - articles/start
+  - articles/apps
   - articles/checks
   - articles/tests
   - articles/methods

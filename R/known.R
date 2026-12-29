@@ -222,7 +222,7 @@ write_known <- function(plan, chat, path) {
   usable <- list()
   reasons <- list()
   tryCatch(ask_until_usable(
-    fresh_chat(chat),
+    fresh_chat(chat, "checks"),
     with_definitions(prompt(
       "known.md", plan = plan_as_text(plan),
       cases = paste0(seq_along(cases), ". ", vapply(cases, describe_case, ""), collapse = "\n\n")

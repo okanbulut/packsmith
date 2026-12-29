@@ -38,10 +38,12 @@ get_chat <- function(chat = NULL) {
   chat
 }
 
-# The same model with an empty conversation.
-fresh_chat <- function(chat) {
+# The same model with an empty conversation. An AI app is told which conversations are
+# about checks, because their author must not see the code.
+fresh_chat <- function(chat, role = "main") {
   chat <- chat$clone()
   chat$set_turns(list())
+  if (is.function(chat$set_role)) chat$set_role(role)
   chat
 }
 

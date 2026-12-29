@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "packsmith": {
+      "command": "${PACKSMITH_RSCRIPT:-Rscript}",
+      "args": ["--no-init-file", "-e", "packsmith::packsmith_server(helper=TRUE)"]
+    }
+  }
+}

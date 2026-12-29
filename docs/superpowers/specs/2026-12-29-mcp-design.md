@@ -1,6 +1,6 @@
 # packsmith inside Claude Code and Codex
 
-Draft for review, 29 December 2026. Nothing is built yet.
+Approved and built on 29 December 2026. What was built differently is under "Changes while building".
 
 ## Why
 
@@ -115,6 +115,15 @@ By hand, before it is announced: two packages in Claude Code and two in Codex, o
 ## Place in the comparison
 
 This version is the group "a frontier AI that runs R, with packsmith's content". The comparison with a plain AI follows once it works. If it shows no gain there, B is not worth building.
+
+## Changes while building
+
+- **packsmith has a connection of its own, without mcptools.** Claude Code can be told to ask the person before every use of one tool, whatever they have allowed (`anthropic/requiresUserInteraction`). This is what `get_consent` needs, and mcptools cannot pass it on. The connection has about 60 lines, and there is one package less to install.
+- **`get_consent` takes the text of the request, word for word.** So the person sees in Claude Code's own question exactly what they allow. A yes in any other way is refused.
+- **A tool more, `check_question`,** shows the questions about checks. `next_step` only says that one is waiting.
+- **The yes to a plan goes through `answer`.** Claude Code asks for `get_consent` every time, which would be too much for a plan that the person has just approved.
+- **Codex needs lines in its settings file, not a command,** because only there can the limits and the question before `get_consent` be set. `connect_app()` prints them.
+- **Questions are divided after 24,000 characters.** Codex keeps about 10,000 tokens of a result by default.
 
 ## Later
 
