@@ -67,6 +67,29 @@ local_toy_kb <- function(env = parent.frame()) {
   con
 }
 
+# Packages a to d, and which of them use a function of another one.
+local_graph <- function(env = parent.frame()) {
+  con <- local_kb(env)
+  packages <- rbind(
+    package_row("aaa"), package_row("bbb"), package_row("ccc"), package_row("ddd"), package_row("zzz")
+  )
+  packages$depends <- list("bbb", "ccc", character(), "bbb", "nowhere")
+  packages$minimum <- list(">= 1.2", NA, character(), NA, NA)
+  packages$links <- list(character(), "zzz", character(), character(), character())
+  packages$needs_r <- c(NA, NA, "99.1", NA, NA)
+  packages$system <- c(NA, "GNU make", NA, NA, "JAGS (>= 4.3)")
+  kb_fill(con, packages, rbind(
+    function_row("aaa::one", "Tetrachoric correlation", "", "|one|"),
+    function_row("bbb::two", "Tetrachoric correlation", "", "|two|also_two|"),
+    function_row("ccc::three", "Tetrachoric correlation", "", "|three|")
+  ))
+  kb_add_uses(con, data.frame(
+    from = c("aaa", "aaa::one", "ddd", "ddd", "aaa", "gone", "aaa::gone"),
+    to = c("bbb::also_two", "bbb::also_two", "bbb::two", "bbb::also_two", "ccc::gone", "bbb::two", "bbb::two")
+  ))
+  con
+}
+
 # Stands in for an ellmer chat. Hands out `replies` in order, whichever
 # conversation asks, and records every prompt with its conversation.
 fake_chat <- function(replies) {

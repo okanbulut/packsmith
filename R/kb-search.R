@@ -1,6 +1,6 @@
 # How much each signal counts. Chosen with data-raw/search-check.R.
 search_weights <- list(
-  name = 4, title = 5, body = 1, method = 0.5, users = 0.1, demote = 0.5
+  name = 4, title = 5, body = 1, method = 0.5, users = 0.05, calls = 0.2, demote = 0.5
 )
 
 stop_words <- c(
@@ -28,7 +28,7 @@ query_methods <- function(query, con) {
 no_matches <- function() {
   data.frame(
     id = character(), title = character(), methods = character(),
-    license = character(), url = character(), score = numeric()
+    license = character(), used_by = integer(), url = character(), score = numeric()
   )
 }
 
@@ -44,7 +44,8 @@ no_matches <- function() {
 #' @param con A connection from `kb_open()`. Opened for you by default.
 #' @return A data frame with the best matches first: `id` (package and help
 #'   topic), `title`, the psychometric `methods` it is linked to, the package's
-#'   `license`, a `url` for the help page, and a relevance `score`.
+#'   `license`, how many other CRAN packages call it (`used_by`), a `url` for the help
+#'   page, and a relevance `score`.
 #' @export
 #' @examples
 #' \dontrun{
@@ -94,18 +95,19 @@ kb_search <- function(query, n = 10, package = NULL, con = NULL) {
   info <- DBI::dbGetQuery(con, "
     SELECT f.id, f.title, f.callable, f.url, p.license,
       (SELECT COUNT(*) FROM edges e WHERE e.to_id = f.package AND e.type = 'depends') AS users,
+      (SELECT COUNT(*) FROM edges e WHERE e.to_id = f.id AND e.type = 'uses') AS used_by,
       (SELECT group_concat(e.to_id, ', ') FROM edges e
        WHERE e.from_id = f.id AND e.type = 'implements') AS methods
     FROM functions f JOIN packages p ON p.name = f.package
     WHERE f.id = ?", list(found$id))
   found <- merge(found, info, by = "id")
 
-  # Relevance of the words, then shared methods, then how widely the package is
-  # used. Data sets, overview pages and internal helpers come later.
+  # Relevance of the words, then shared methods, then how many packages need this one,
+  # and call this very function. Data sets, overview pages and internal helpers come later.
   aside <- !nzchar(found$callable) | grepl("^\\(?internal", found$title, ignore.case = TRUE)
   found$score <- found$relevance / best +
     w$method * pmin(found$shared, 3) / max(1, min(length(methods), 3)) +
-    w$users * log1p(found$users) - w$demote * aside
+    w$users * log1p(found$users) + w$calls * log1p(found$used_by) - w$demote * aside
   found$methods[is.na(found$methods)] <- ""
   found <- found[order(-found$score, found$id), ]
   found$score <- round(found$score, 3)
@@ -142,12 +144,77 @@ kb_alternatives <- function(id, con, n = 10) {
   topics <- kb_topics(id, con)
   if (length(topics) == 0) return(character())
   DBI::dbGetQuery(con, "
-    SELECT f.id, COUNT(DISTINCT b.to_id) AS shared FROM edges a
+    SELECT f.id, COUNT(DISTINCT b.to_id) AS shared,
+      (SELECT COUNT(*) FROM edges e WHERE e.to_id = f.id AND e.type = 'uses') AS used_by
+    FROM edges a
     JOIN edges b ON b.to_id = a.to_id AND b.type = 'implements'
     JOIN functions f ON f.id = b.from_id
     WHERE a.from_id = ? AND a.type = 'implements'
       AND f.package <> ? AND f.callable <> ''
-    GROUP BY f.id ORDER BY shared DESC, f.id LIMIT ?",
+    GROUP BY f.id ORDER BY shared DESC, used_by DESC, f.id LIMIT ?",
     list(topics[1], split_ids(id)$package, n)
   )$id
+}
+
+# Do these two functions belong to the same method, and does one call the other, also
+# through others? Then they agree with each other whether they are right or wrong.
+# Returns the caller first, or nothing if they are independent.
+rests_on <- function(one, other, con) {
+  topics <- c(kb_topics(one, con)[1], kb_topics(other, con)[1])
+  if (anyNA(topics)) return(character())
+  shared <- DBI::dbGetQuery(con, "
+    SELECT COUNT(*) AS n FROM edges a JOIN edges b ON b.to_id = a.to_id AND b.type = 'implements'
+    WHERE a.type = 'implements' AND a.from_id = ? AND b.from_id = ?", as.list(topics))$n
+  if (shared == 0) return(character())
+  reaches <- function(from, to) {
+    DBI::dbGetQuery(con, "
+      WITH RECURSIVE called(id) AS (
+        SELECT to_id FROM edges WHERE type = 'calls' AND from_id = ?
+        UNION SELECT e.to_id FROM edges e JOIN called c ON e.from_id = c.id WHERE e.type = 'calls')
+      SELECT COUNT(*) AS n FROM called WHERE id = ?", list(from, to))$n > 0
+  }
+  if (reaches(topics[1], topics[2])) return(c(one, other))
+  if (reaches(topics[2], topics[1])) return(c(other, one))
+  character()
+}
+
+# Everything a package needs, at every level, the nearest first.
+kb_needs <- function(package, con) {
+  found <- package
+  last <- package
+  while (length(last)) {
+    more <- DBI::dbGetQuery(con, "
+      SELECT DISTINCT to_id FROM edges WHERE type IN ('depends', 'links')
+        AND from_id IN (SELECT value FROM json_each(?)) ORDER BY to_id",
+      list(as.character(jsonlite::toJSON(last))))$to_id
+    last <- setdiff(more, found)
+    found <- c(found, last)
+  }
+  setdiff(found, package)
+}
+
+# What it takes to install each of these packages: the others it brings that are not
+# installed yet, programs other than R, and whether this version of R will do.
+kb_cost <- function(packages, con) {
+  rows <- lapply(packages, function(package) {
+    if (is_installed(package)) return(data.frame(brings = 0L, programs = "", fits = TRUE))
+    others <- kb_needs(package, con)
+    others <- others[!is_installed(others)]
+    all <- DBI::dbGetQuery(con, "
+      SELECT needs_r, system FROM packages WHERE name IN (SELECT value FROM json_each(?))",
+      list(as.character(jsonlite::toJSON(c(package, others)))))
+    data.frame(
+      brings = length(others), programs = toString(programs_in(all$system)),
+      fits = all(package_version(all$needs_r[!is.na(all$needs_r)]) <= getRversion())
+    )
+  })
+  do.call(rbind, c(list(data.frame(brings = integer(), programs = character(), fits = logical())), rows))
+}
+
+# Packages name their system requirements in free text. Compilers and libraries are left
+# out: on Windows and a Mac, CRAN's packages come ready to use.
+programs_in <- function(text) {
+  known <- c("JAGS", "WinBUGS", "OpenBUGS", "CmdStan", "Java", "Python", "Julia", "Mplus", "ConQuest")
+  text <- text[!is.na(text) & !grepl("optional", text, ignore.case = TRUE)]
+  known[vapply(known, function(x) any(grepl(paste0("\\b", x, "\\b"), text, ignore.case = TRUE)), NA)]
 }

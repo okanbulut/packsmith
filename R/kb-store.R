@@ -6,7 +6,7 @@ kb_path <- function() packsmith_dir("kb.sqlite")
 
 kb_schema <- c(
   "CREATE TABLE packages (name TEXT PRIMARY KEY, version TEXT, title TEXT,
-     description TEXT, license TEXT, url TEXT, psychometric INTEGER, source TEXT)",
+     description TEXT, license TEXT, url TEXT, psychometric INTEGER, source TEXT, needs_r TEXT, system TEXT)",
   "CREATE TABLE functions (id TEXT PRIMARY KEY, package TEXT, name TEXT, callable TEXT,
      title TEXT, description TEXT, usage TEXT, arguments TEXT, value TEXT,
      examples TEXT, url TEXT)",
@@ -20,10 +20,20 @@ kb_schema <- c(
      (id UNINDEXED, name, title, body, tokenize = 'porter unicode61')"
 )
 
+# What the links in `edges` mean, by their type:
+#   contains    package -> its help topic
+#   implements  function -> psychometric method, with the words that show it
+#   depends     package -> package it needs to run, with the version it asks for
+#   links       package -> package it needs to be compiled
+#   uses        package -> function of another package that its code calls
+#   calls       function -> function of another package that it calls, also indirectly
+kb_format <- "2"
+
 kb_create <- function(path) {
   dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
   con <- DBI::dbConnect(RSQLite::SQLite(), path)
   for (statement in kb_schema) DBI::dbExecute(con, statement)
+  kb_add(con, "meta", data.frame(key = "format", value = kb_format))
   con
 }
 
@@ -38,7 +48,29 @@ kb_open <- function(path = kb_path()) {
   con <- DBI::dbConnect(RSQLite::SQLite(), path)
   # Wait for another R session that is writing, rather than stop.
   RSQLite::sqliteSetBusyHandler(con, 10000L)
+  format <- DBI::dbGetQuery(con, "SELECT value FROM meta WHERE key = 'format'")$value
+  if (!identical(format, kb_format)) kb_upgrade(con)
   con
+}
+
+# Correct a knowledge base that an earlier version of packsmith made, with what is known
+# without the internet. The format is noted last, so a stop in between does no harm.
+kb_upgrade <- function(con) {
+  cli::cli_inform(c(">" = "Updating the knowledge base for this version of packsmith, once.
+                          This takes less than a minute"))
+  for (field in setdiff(c("needs_r", "system"), DBI::dbListFields(con, "packages"))) {
+    DBI::dbExecute(con, paste("ALTER TABLE packages ADD COLUMN", field, "TEXT"))
+  }
+  methods <- read_methods()
+  functions <- DBI::dbGetQuery(con, "SELECT id, title, description FROM functions")
+  DBI::dbExecute(con, "DELETE FROM methods")
+  DBI::dbExecute(con, "DELETE FROM edges WHERE type = 'implements'")
+  kb_add(con, "methods", methods)
+  if (nrow(functions)) kb_add(con, "edges", tag_methods(functions, methods))
+  kb_add_uses(con)
+  kb_add(con, "meta", data.frame(key = "format", value = kb_format))
+  cli::cli_inform(c(i = "Run {.run packsmith::kb_build()} when you have a few minutes. It also
+                         adds which version of R and which programs packages need."))
 }
 
 # Insert rows, replacing any that share the table's key.

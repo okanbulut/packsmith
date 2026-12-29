@@ -36,7 +36,8 @@ test_that("CRAN's index is tidied, without duplicates or base packages", {
       Package = c("a", "a", "b"), Version = c("2.0", "1.0", "1.0"),
       Title = "T", Description = "two\n  lines", License = "MIT",
       Depends = c("R (>= 3.5), mirt", NA, NA),
-      Imports = c("stats, psych (>= 2.0)", NA, NA), LinkingTo = NA
+      Imports = c("stats, psych (>= 2.0)", NA, NA), LinkingTo = c("Rcpp (>= 1.0.0), psych", NA, NA),
+      SystemRequirements = c("JAGS\n  4.x", NA, NA)
     ),
     rds
   )
@@ -45,6 +46,11 @@ test_that("CRAN's index is tidied, without duplicates or base packages", {
   expect_equal(p$version[1], "2.0")
   expect_equal(p$description[1], "two lines")
   expect_equal(p$depends, list(c("mirt", "psych"), character()))
+  expect_equal(p$minimum, list(c(NA, ">= 2.0"), character()))
+  # Needed only to compile the package.
+  expect_equal(p$links, list(c("Rcpp", "psych"), character()))
+  expect_equal(p$needs_r, c("3.5", NA))
+  expect_equal(p$system, c("JAGS 4.x", NA))
   expect_equal(p$url[1], "https://cran.r-project.org/package=a")
 })
 

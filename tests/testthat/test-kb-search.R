@@ -4,7 +4,7 @@ test_that("a plain description finds the right function first", {
   expect_equal(got$id[1], "careless::longstring")
   expect_equal(got$license[1], "GPL-2")
   expect_match(got$methods[1], "long_string_index")
-  expect_named(got, c("id", "title", "methods", "license", "url", "score"))
+  expect_named(got, c("id", "title", "methods", "license", "used_by", "url", "score"))
 })
 
 test_that("a method's other names find functions that never use the query's words", {
@@ -95,4 +95,34 @@ test_that("a widely used package wins when two functions match equally", {
     function_row("bbb::f", "Tetrachoric correlation", "", "|f|")
   ))
   expect_equal(kb_search("tetrachoric correlation", con = con)$id[1], "bbb::f")
+})
+
+test_that("which function calls which is stored, and what no longer exists is left out", {
+  con <- local_graph()
+  got <- DBI::dbGetQuery(con, "SELECT * FROM edges WHERE type IN ('uses', 'calls') ORDER BY type, from_id")
+  expect_equal(got$from_id, c("aaa::one", "aaa", "ddd"))
+  expect_equal(got$type, c("calls", "uses", "uses"))
+  expect_equal(unique(got$to_id), "bbb::two")
+})
+
+test_that("a function that other packages call comes first when two match equally", {
+  con <- local_graph()
+  got <- kb_search("tetrachoric correlation", con = con)
+  expect_equal(got$id[1], "bbb::two")
+  expect_equal(got$used_by[match(c("aaa::one", "bbb::two"), got$id)], c(0, 2))
+})
+
+test_that("everything a package needs is found, at every level", {
+  con <- local_graph()
+  expect_equal(kb_needs("aaa", con), c("bbb", "ccc", "zzz", "nowhere"))
+  expect_equal(kb_needs("ccc", con), character())
+  edges <- DBI::dbGetQuery(con, "SELECT evidence FROM edges WHERE from_id = 'aaa' AND type = 'depends'")
+  expect_equal(edges$evidence, ">= 1.2")
+})
+
+test_that("a package that needs a newer R, itself or through another, is not on offer", {
+  con <- local_graph()
+  expect_equal(function_exists(c("aaa::one", "bbb::two", "ccc::three"), con), c(FALSE, FALSE, FALSE))
+  DBI::dbExecute(con, "UPDATE packages SET needs_r = '3.0' WHERE name = 'ccc'")
+  expect_equal(function_exists(c("aaa::one", "bbb::two", "ccc::three"), con), c(TRUE, TRUE, TRUE))
 })

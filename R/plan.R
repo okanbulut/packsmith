@@ -66,6 +66,8 @@ describe_functions <- function(ids, con) {
     SELECT f.id, f.package, f.callable, f.title, f.description, f.usage, p.license,
       (SELECT COUNT(*) FROM edges e
        WHERE e.to_id = f.package AND e.type = 'depends') AS users,
+      (SELECT COUNT(*) FROM edges e
+       WHERE e.to_id = f.id AND e.type = 'uses') AS callers,
       (SELECT group_concat(e.to_id, ', ') FROM edges e
        WHERE e.from_id = f.id AND e.type = 'implements') AS methods
     FROM functions f JOIN packages p ON p.name = f.package WHERE f.id = ?",
@@ -79,9 +81,16 @@ describe_functions <- function(ids, con) {
     paste0(rows$package[i], "::", utils::head(names, 6), collapse = ", ")
   }, "")
   installed <- is_installed(rows$package)
+  packages <- unique(rows$package)
+  cost <- kb_cost(packages, con)[match(rows$package, packages), ]
   paste0(
     "- ", calls, " [", rows$license, ", ", used_by(rows$users),
-    ifelse(installed, ", installed", ""), "]",
+    ifelse(rows$callers == 0, "", paste0(", this function by ", rows$callers)),
+    ifelse(installed, ", installed", ""),
+    ifelse(cost$brings == 0, "", paste0(
+      ", brings ", cost$brings, ifelse(cost$brings > 1, " others", " other")
+    )),
+    ifelse(nzchar(cost$programs), paste0(", needs the program ", cost$programs), ""), "]",
     ifelse(is.na(rows$methods), "", paste0(" methods: ", rows$methods)), "\n  ",
     rows$title, ". ", short(rows$description, 220), "\n  usage: ",
     short(rows$usage, 260), collapse = "\n"
@@ -102,6 +111,9 @@ function_exists <- function(ids, con) {
   here <- !is.na(part$name) & is_installed(part$package)
   known[here] <- is_offered(ids[here])
   known[!here & part$package %in% session$broken] <- FALSE
+  # Nor can a package be installed that needs a newer version of R.
+  open <- unique(part$package[known & !here])
+  known[!here & part$package %in% open[!kb_cost(open, con)$fits]] <- FALSE
   known
 }
 
@@ -178,6 +190,20 @@ plan_problems <- function(plan, con, named = character()) {
       add("The match check for %s() does not say what to compare with.", check$fun)
     } else if (check$against %in% uses) {
       add("Checking %s() against %s is circular, because the package itself uses that function. Compare with an independent function, or use a recover check.", check$fun, check$against)
+    } else {
+      own <- unlist(plan$functions[[match(check$fun, names)]]$uses)
+      related <- Filter(length, lapply(own, rests_on, check$against, con = con))
+      if (length(related)) {
+        others <- kb_alternatives(check$against, con, n = 50)
+        others <- others[!split_ids(others)$package %in% split_ids(uses)$package]
+        free <- vapply(others, function(x) {
+          all(lengths(lapply(own, rests_on, x, con = con)) == 0)
+        }, NA)
+        others <- others[free & function_exists(others, con)]
+        add("Checking %s() against %s is circular, because %s itself calls %s. Compare with an independent function%s, or use a recover check.",
+            check$fun, check$against, related[[1]][1], related[[1]][2],
+            if (length(others)) paste0(", such as ", toString(utils::head(others, 3))) else "")
+      }
     }
   }
   problems
@@ -327,6 +353,8 @@ add_reference <- function(plan, con) {
     con, "SELECT name, license FROM packages WHERE name = ?",
     list(unique(split_ids(ids)$package))
   )
+  new <- plan$packages$name[!is_installed(plan$packages$name)]
+  plan$install <- if (length(new)) data.frame(name = new, kb_cost(new, con))
   plan
 }
 
@@ -353,6 +381,18 @@ print.packsmith_plan <- function(x, ...) {
       by <- vapply(by, function(f) paste0(f$name, "()"), "")
       say(id, " (for ", paste(by, collapse = ", "), ")")
     }
+  }
+  if (length(x$install)) {
+    cat("To install:\n")
+    needs <- x$install$brings
+    say(paste0(
+      x$install$name,
+      ifelse(needs == 0, "", paste0(
+        " and ", needs, ifelse(needs > 1, " packages", " package"), " that it needs"
+      )), collapse = "; "
+    ))
+    programs <- unique(x$install$programs[nzchar(x$install$programs)])
+    for (one in programs) say(one, ", a separate program that R cannot install")
   }
   if (length(x$left_out)) {
     cat("Left out:\n")

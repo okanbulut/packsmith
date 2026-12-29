@@ -108,16 +108,27 @@ How often the labels are right:
 
 | | |
 |---|---|
-| CRAN packages indexed | 26,204 |
+| CRAN packages indexed | 26,206 |
 | Psychometric packages read in full | 587 |
 | Help topics | 20,058 (15,100 document functions) |
 | Psychometric methods | 119 in 17 areas |
-| Links between functions and methods | about 11,400 |
+| Links between functions and methods | about 7,200 |
+| Links between packages | 119,852 needed to run, 7,413 needed to compile |
+| Links between functions | 8,147 from a package to a function it calls, 6,081 from one function to another |
 | File size | 120 MB |
-| Time to build | under 2 minutes |
+| Time to build | 2 to 5 minutes |
 
-Measured on 2026-12-26. On 22 test questions with known good answers, a right
-answer was in the top 10 for 21. `data-raw/search-check.R` repeats this.
+Measured on 2026-12-28. On 22 test questions with known good answers, a right
+answer was in the top 10 for 21, and on 36 further questions that the search was
+not tuned on, for 29. `data-raw/search-check.R` repeats this.
+
+The links between functions come from the source code of 4,057 CRAN packages: the
+psychometric ones and all that need one of them. packsmith uses the links in three ways:
+
+- A function that many packages call comes higher in a search.
+- A plan shows what has to be installed for it, including programs such as JAGS.
+- A function is not checked against one that calls it for the same method, because the
+  two would agree even if both were wrong.
 
 Two lists are meant to be reviewed by a psychometrician:
 

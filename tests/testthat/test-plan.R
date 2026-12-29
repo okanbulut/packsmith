@@ -162,3 +162,53 @@ test_that("the AI is told which packages are already installed", {
   expect_match(grep("xml2::", text, value = TRUE), "installed")
   expect_no_match(grep("notInstalledAnywhere::", text, value = TRUE), ", installed")
 })
+
+test_that("the AI is told what a package brings along, and how many call a function", {
+  con <- local_graph()
+  DBI::dbExecute(con, "UPDATE packages SET needs_r = NULL")
+  text <- describe_functions(c("aaa::one", "bbb::two", "ccc::three"), con)
+  expect_match(text, "aaa::one [MIT, used by no other package, brings 4 others, needs the program JAGS]", fixed = TRUE)
+  expect_match(text, "used by 2 packages, this function by 2, brings 3 others", fixed = TRUE)
+  expect_match(text, "ccc::three [MIT, used by 1 package]", fixed = TRUE)
+})
+
+test_that("a comparison with a function that rests on the reused one is circular", {
+  con <- local_graph()
+  DBI::dbExecute(con, "UPDATE packages SET needs_r = NULL")
+  problems <- function(uses, against) {
+    plan <- plan_reply(
+      functions = list(list(name = "flag", purpose = "x", arguments = list(), returns = "x",
+                            missing = "none", uses = list(uses))),
+      checks = list(list(fun = "flag", kind = "match", against = against, description = "x"))
+    )
+    plan_problems(plan, con)
+  }
+  expect_match(problems("bbb::two", "aaa::one"), "aaa::one itself calls bbb::two", fixed = TRUE)
+  # Independent functions for the same method are named, but none of the reused package.
+  kb_add_functions(con, function_row("bbb::four", "Tetrachoric correlation", "", "|four|"))
+  expect_match(problems("bbb::two", "aaa::one"), "such as ccc::three, or", fixed = TRUE)
+  expect_match(problems("aaa::one", "bbb::two"), "aaa::one itself calls bbb::two", fixed = TRUE)
+  expect_equal(problems("bbb::two", "ccc::three"), character())
+  # Reaching it through another function counts as well.
+  kb_add(con, "edges", kb_link("bbb::two", "calls", "ccc::three"))
+  expect_match(problems("ccc::three", "aaa::one"), "aaa::one itself calls ccc::three", fixed = TRUE)
+  # A tool that both use for different methods, such as one that reads a fitted model.
+  DBI::dbExecute(con, "DELETE FROM edges WHERE type = 'implements' AND from_id = 'bbb::two'")
+  expect_equal(problems("bbb::two", "aaa::one"), character())
+})
+
+test_that("a plan says what has to be installed for it", {
+  con <- local_graph()
+  DBI::dbExecute(con, "UPDATE packages SET needs_r = NULL")
+  shown <- function(uses) {
+    plan <- structure(plan_reply(functions = list(list(
+      name = "flag", purpose = "x", arguments = list(), returns = "x", missing = "none", uses = uses
+    ))), class = "packsmith_plan")
+    paste(capture.output(print(add_reference(plan, con))), collapse = "\n")
+  }
+  expect_match(shown(list("aaa::one")), "To install:\n  aaa and 4 packages that it needs", fixed = TRUE)
+  expect_match(shown(list("aaa::one")), "JAGS, a separate program that R cannot install", fixed = TRUE)
+  text <- shown(list("ccc::three"))
+  expect_match(text, "To install:\n  ccc\nWriting:", fixed = TRUE)
+  expect_no_match(shown(list("stats::sd")), "To install")
+})

@@ -18,6 +18,11 @@ links functions to the psychometric methods they implement, and stores the
 result in one file. Needs internet access, but no AI key. Run it again at any
 time to refresh; packages you kept are carried over.
 }
+\details{
+The file also holds what every CRAN package needs: other packages, the version
+of R, and programs such as JAGS. Which functions other packages call comes with
+packsmith, because reading the source code of thousands of packages takes long.
+}
 \examples{
 \dontrun{
 kb_build()

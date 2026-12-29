@@ -32,3 +32,35 @@ test_that("the default location follows R's user directory", {
   dir <- local_packsmith_dir()
   expect_true(startsWith(kb_path(), dir))
 })
+
+test_that("a knowledge base from an earlier version is brought up to date when it is opened", {
+  dir <- withr::local_tempdir()
+  path <- file.path(dir, "kb.sqlite")
+  con <- DBI::dbConnect(RSQLite::SQLite(), path)
+  for (statement in kb_schema) {
+    DBI::dbExecute(con, sub(",\\s*needs_r TEXT, system TEXT", "", statement))
+  }
+  expect_false("needs_r" %in% DBI::dbListFields(con, "packages"))
+  uses <- read_function_use()
+  caller <- setdiff(uses$from[uses$to == "psych::alpha"], grep("::", uses$from, value = TRUE))[1]
+  packages <- rbind(package_row("psych"), package_row(caller))
+  packages$depends <- list("mnormt", "psych")
+  kb_fill(con, packages, function_row("psych::alpha", "Cronbach's alpha", "", "|alpha|"))
+  wrong <- data.frame(
+    from_id = "psych::alpha", type = "implements", to_id = "rasch_model", evidence = "rather long"
+  )
+  kb_add(con, "edges", wrong)
+  DBI::dbExecute(con, "DELETE FROM meta")
+  DBI::dbDisconnect(con)
+
+  said <- capture_messages(con <- kb_open(path))
+  expect_match(said, "kb_build", all = FALSE)
+  links <- DBI::dbGetQuery(con, "SELECT to_id FROM edges WHERE type = 'implements'")$to_id
+  expect_equal(links, "cronbach_alpha")
+  expect_equal(DBI::dbGetQuery(con, "SELECT from_id FROM edges WHERE type = 'uses'")$from_id, caller)
+  expect_true(all(c("needs_r", "system") %in% DBI::dbListFields(con, "packages")))
+  DBI::dbDisconnect(con)
+  # Only once.
+  expect_silent(con <- kb_open(path))
+  DBI::dbDisconnect(con)
+})

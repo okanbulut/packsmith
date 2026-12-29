@@ -37,7 +37,7 @@ Each line gives the decision, the reason, and what it costs if it is wrong.
 - Final: existing CRAN packages' own examples run after the plan is approved — they are packages the person already installed — none
 - Final: kb_build(path) replaces the file it is given — the person chooses the path — a wrong path loses that file
 - Final: function names differing only in capitals are not handled — unlikely — one file would replace the other on Windows or macOS
-- Final: a comparison function that itself uses the reused one is not detected — the data does not show it — a match could be less independent than it looks
+- Final: a comparison function that itself uses the reused one is not detected — the data does not show it — a match could be less independent than it looks (detected since 28 December, see the last section)
 - Final: placeholder author in generated packages — set options(packsmith.author) — must be changed before publishing
 
 ## Smaller problems left for later
@@ -227,3 +227,22 @@ Then the rule "a right method must pass in nearly every sample" went into `rules
 - without the known answers, it names the results that held four of the five planted mistakes that the AI's checks had missed. The fifth was 5%
 - time: at most half the time limit (a minute) for a package, 6 seconds at the median. 3 of 48 packages needed more on a computer with nothing else to do. packsmith then says that not every result was tried
 - limits: a shift, a mistake below 10%, words and yes/no results
+
+### The knowledge graph: right links, calls between functions, full dependencies (28 December 2026)
+
+- 4,230 of 11,408 links between functions and methods (37%) were wrong. In the pattern for the words of a synonym, `[ -‐]` means "every character from space to ‐", so any text could stand between them: "D stud" matched "data from a real study". Now 7,178 links
+- which function is called by which package comes from the source code of the 4,057 CRAN packages that need a psychometric one. NAMESPACE files alone would miss almost two thirds (sample of 80 packages: 83 calls there, 150 more only in the code). No code is run. It takes about 40 minutes and 3 GB, so the result ships with packsmith (`function-use.csv.gz`, 100 KB) and has to be renewed now and then with `data-raw/function-use.R`
+- two kinds of links: `uses` (package -> function, 8,147) for the ranking, and `calls` (function -> function, 6,081, also through functions of the same package) for independence. For `calls`, only real calls count. With names that are merely mentioned there were 18% more, some by chance
+- a comparison is refused as circular if the function to compare with calls the reused one, or the other way round, and both belong to the same method. Without that condition, a shared tool such as `lavaan::cfa` would rule out useful comparisons. On the 65 comparisons in stored plans it refuses none, so it costs nothing there, and has not yet shown that it helps
+- dependencies: needed to run and needed to compile are kept apart, with the version asked for, the version of R and separate programs. Of the 587 psychometric packages, half bring 20 or more others, 195 more than 50, and 20 need a program such as JAGS, Java or Python
+- the AI sees this for every candidate, and the plan shows what has to be installed before the person says yes. Packages that need a newer R are left out
+- 36 new test questions, written before the ranking was changed and not used to choose weights. The weights were chosen with the 22 old ones
+
+| | 22 old questions: top 10, first, mean reciprocal rank | 36 new questions |
+|---|---|---|
+| before | 21, 12, 0.67 | 29, 13, 0.48 |
+| links corrected | 20, 13, 0.69 | 27, 12, 0.46 |
+| and calls between functions in the ranking | 21, 14, 0.76 | 29, 16, 0.55 |
+
+- so the right answer comes higher, but no more questions are answered. Some wrong links had helped by accident: "linear equating" is no longer found, because the help page of `equate::equate` does not use these words. Relations between methods (linear equating is a kind of test equating) could solve that
+- a knowledge base from before is corrected when it is opened (16 seconds, once), without the internet. Versions of R and programs come only with a new `kb_build()`

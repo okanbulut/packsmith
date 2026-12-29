@@ -9,8 +9,10 @@
   plots. A function made for exactly this job comes first, even if few others use its
   package: a general one that would have to be bent to it often cannot do all of it.
   Where several would do equally well, prefer one marked "installed", and then
-  one whose package many others use: it is better tested and easier to install.
-  This holds for `against` too. If the researcher asked for something written from
+  one that many packages call, or whose package many others use: it is better tested.
+  "Brings 40 others" is how many more packages it would install: avoid that for a small
+  gain. Avoid a function that needs a separate program, unless the researcher named it
+  or nothing else can do the job. This holds for `against` too. If the researcher asked for something written from
   scratch, do not reuse a function that does that job.
 - Use the standard form of a method. Do not add restrictions that the researcher
   did not ask for, such as fixing a quantity that is normally estimated. Say in
@@ -35,7 +37,8 @@
   confirmed. Choose the strongest kind that applies:
   - `match`: the function calculates something that an existing function also
     calculates. Give that function's id in `against`. It must be independent, so
-    never name a function that this package itself reuses. It must also be able to start
+    never name a function that this package itself reuses, or one of the same method that
+    calls it. It must also be able to start
     from the data, so do not name one that needs a fitted model or another result as
     its input, unless its own package can supply that.
   - `recover`: simulate data with known true values and confirm that the

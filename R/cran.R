@@ -14,12 +14,10 @@ base_packages <- function() {
 read_cran_packages <- function(rds) {
   db <- as.data.frame(readRDS(rds))
   db <- db[!duplicated(db$Package), ]
-  needs <- do.call(paste, c(
-    lapply(db[c("Depends", "Imports", "LinkingTo")], function(x) {
-      ifelse(is.na(x), "", x)
-    }),
-    sep = ","
-  ))
+  column <- function(name) {
+    x <- db[[name]] %||% rep(NA_character_, nrow(db))
+    ifelse(is.na(x), "", x)
+  }
   out <- data.frame(
     name = db$Package,
     version = db$Version,
@@ -28,13 +26,29 @@ read_cran_packages <- function(rds) {
     license = db$License,
     url = paste0("https://cran.r-project.org/package=", db$Package)
   )
-  base <- base_packages()
-  parts <- strsplit(needs, ",", fixed = TRUE)
-  out$depends <- lapply(parts, function(x) {
-    x <- trimws(sub("\\(.*", "", x))
-    unique(x[nzchar(x) & !x %in% base])
-  })
+  # What a package needs to run, with the version it asks for, and to be compiled.
+  needs <- read_needs(paste(column("Depends"), column("Imports"), sep = ","))
+  out$depends <- lapply(needs, function(x) x$name)
+  out$minimum <- lapply(needs, function(x) x$version)
+  out$links <- lapply(read_needs(column("LinkingTo")), function(x) x$name)
+  r <- regmatches(db$Depends, regexec("(?:^|[,[:space:]])R *\\(>=? *([0-9.-]+)", db$Depends))
+  out$needs_r <- vapply(r, function(x) if (length(x) == 2) x[2] else NA_character_, "")
+  out$system <- squish(column("SystemRequirements"))
   out
+}
+
+# "mirt, psych (>= 2.0)" as names and versions, without R and its own packages.
+read_needs <- function(text) {
+  parts <- strsplit(text, ",", fixed = TRUE)
+  from <- factor(rep(seq_along(parts), lengths(parts)), seq_along(parts))
+  one <- squish(unlist(parts))
+  name <- sub(" ?\\(.*", "", one)
+  version <- ifelse(grepl("(", one, fixed = TRUE), sub(".*\\( ?(.*?) ?\\).*", "\\1", one), NA)
+  keep <- !is.na(name) & !name %in% base_packages() & !duplicated(data.frame(from, name))
+  Map(
+    function(name, version) list(name = name, version = version),
+    unname(split(name[keep], from[keep])), unname(split(as.character(version[keep]), from[keep]))
+  )
 }
 
 empty_functions <- function() {

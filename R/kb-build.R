@@ -7,21 +7,48 @@ searchable_name <- function(x) {
 # Add packages and functions, with the links and search entries that follow.
 kb_fill <- function(con, packages, functions, methods = read_methods()) {
   depends <- packages$depends
-  packages$depends <- NULL
+  minimum <- packages$minimum %||% lapply(depends, function(x) rep(NA_character_, length(x)))
+  links <- packages$links %||% lapply(depends, function(x) character())
+  packages[c("depends", "minimum", "links")] <- NULL
   if (is.null(packages$source)) packages$source <- "cran"
   kb_add(con, "packages", packages)
   kb_add(con, "methods", methods)
-  kb_add(con, "edges", kb_link(
-    rep(packages$name, lengths(depends)), "depends", as.character(unlist(depends))
+  kb_add(con, "edges", rbind(
+    kb_link(
+      rep(packages$name, lengths(depends)), "depends", as.character(unlist(depends)),
+      as.character(unlist(minimum))
+    ),
+    kb_link(rep(packages$name, lengths(links)), "links", as.character(unlist(links)))
   ))
   kb_add_functions(con, functions, methods)
 }
 
-kb_link <- function(from, type, to) {
-  data.frame(
-    from_id = from, type = rep(type, length(from)), to_id = to,
-    evidence = rep(NA_character_, length(from))
-  )
+kb_link <- function(from, type, to, evidence = rep(NA_character_, length(from))) {
+  data.frame(from_id = from, type = rep(type, length(from)), to_id = to, evidence = evidence)
+}
+
+# Which functions of psychometric packages the code of other CRAN packages calls. Made by
+# data-raw/function-use.R, because it takes the source code of about 4,000 packages.
+read_function_use <- function() {
+  utils::read.csv(system.file("extdata", "function-use.csv.gz", package = "packsmith"))
+}
+
+# Store these calls between functions that the knowledge base knows.
+kb_add_uses <- function(con, uses = read_function_use()) {
+  topics <- DBI::dbGetQuery(con, "SELECT id, package, callable FROM functions WHERE callable <> ''")
+  names <- strsplit(gsub("^\\||\\|$", "", topics$callable), "|", fixed = TRUE)
+  known <- rep(topics$id, lengths(names))
+  names(known) <- paste0(rep(topics$package, lengths(names)), "::", unlist(names))
+  packages <- DBI::dbGetQuery(con, "SELECT name FROM packages")$name
+  names(packages) <- packages
+
+  whole <- !grepl("::", uses$from, fixed = TRUE)
+  from <- unname(ifelse(whole, packages[uses$from], known[uses$from]))
+  to <- unname(known[uses$to])
+  edges <- kb_link(from, "calls", to, sub(".*::", "", uses$to))
+  edges$type[whole] <- "uses"
+  edges <- edges[!is.na(from) & !is.na(to), ]
+  kb_add(con, "edges", edges[!duplicated(edges[c("from_id", "type", "to_id")]), ])
 }
 
 kb_add_functions <- function(con, functions, methods = read_methods()) {
@@ -50,6 +77,10 @@ kb_add_functions <- function(con, functions, methods = read_methods()) {
 #' links functions to the psychometric methods they implement, and stores the
 #' result in one file. Needs internet access, but no AI key. Run it again at any
 #' time to refresh; packages you kept are carried over.
+#'
+#' The file also holds what every CRAN package needs: other packages, the version
+#' of R, and programs such as JAGS. Which functions other packages call comes with
+#' packsmith, because reading the source code of thousands of packages takes long.
 #'
 #' @param path Where to store the knowledge base.
 #' @return The path, invisibly.
@@ -89,6 +120,7 @@ kb_build <- function(path = kb_path()) {
   con <- kb_create(fresh)
   on.exit(unlink(fresh))
   kb_fill(con, packages, functions)
+  kb_add_uses(con)
   kb_add_kept(con)
   kb_add(con, "meta", data.frame(
     key = c("built", "psychometric_packages", "help_topics"),

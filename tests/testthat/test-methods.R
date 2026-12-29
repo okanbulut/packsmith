@@ -53,3 +53,20 @@ test_that("the methods list covers every area without ambiguous synonyms", {
   synonyms <- tolower(unlist(strsplit(m$synonyms, "|", fixed = TRUE)))
   expect_equal(synonyms[duplicated(synonyms)], character())
 })
+
+test_that("the words of a method must stand next to each other", {
+  methods <- data.frame(
+    name = c("g_theory", "linking"), area = "x", synonyms = c("D stud", "mean mean|mantel haenszel")
+  )
+  apart <- rbind(
+    function_row("a::one", "Simulate data, not a real study"),
+    function_row("a::two", "The mean of each item and the mean of the test"),
+    function_row("a::three", "Mantel and Haenszel")
+  )
+  expect_equal(nrow(tag_methods(apart, methods)), 0)
+  together <- rbind(
+    function_row("a::one", "A D study"), function_row("a::two", "D-studies"),
+    function_row("a::three", "Mean\u2013mean linking"), function_row("a::four", "Mantel \u2010 Haenszel")
+  )
+  expect_equal(tag_methods(together, methods)$from_id, paste0("a::", c("one", "two", "three", "four")))
+})

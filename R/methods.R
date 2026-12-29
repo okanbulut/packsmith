@@ -10,7 +10,8 @@ synonym_pattern <- function(synonym) {
   words <- gsub("\\'", "['\u2019]", words, fixed = TRUE)
   paste0(
     if (!acronym) "(?i)", "(?<![A-Za-z0-9])",
-    paste(words, collapse = "[ -\u2010\u2011\u2012\u2013]+"),
+    # The hyphen comes first, or it would mean "every character from space to ...".
+    paste(words, collapse = "[- \u2010\u2011\u2012\u2013]+"),
     # Whole words only for acronyms; "adaptive test" may continue as "testing".
     if (acronym) "s?(?![A-Za-z0-9])"
   )

@@ -26,15 +26,60 @@ gold <- list(
   "wright map" = c("WrightMap", "TAM", "eRm"),
   "person fit statistics" = c("PerFit", "mirt::personfit", "eRm", "sirt")
 )
+# Written on 28 December 2026, before the ranking was changed. Do not use these to choose
+# weights or synonyms: they show whether a change helps questions it was not made for.
+unseen <- list(
+  "infit and outfit statistics for Rasch items" = c("eRm::itemfit", "TAM", "mirt::itemfit", "sirt", "iarm"),
+  "local dependence Q3 statistic" = c("sirt::Q3", "TAM", "mirt", "iarm"),
+  "plot the test information function" = c("mirt", "irtoys::tif", "ltm", "TestDesign", "irt"),
+  "EAP ability estimates from known item parameters" = c("catR::eapEst", "irtoys::eap", "PP", "irtQ::est_score", "mirt::fscores"),
+  "partial credit model" = c("eRm::PCM", "TAM", "mirt", "ltm::gpcm", "psychotools::pcmodel"),
+  "nominal response model for multiple choice items" = c("mirt", "TAM", "mcIRT", "ShinyItemAnalysis", "NRMSampleSize"),
+  "kernel smoothing nonparametric item response theory" = c("KernSmoothIRT"),
+  "mokken scale analysis" = c("mokken"),
+  "parallel analysis with polychoric correlations" = c("psych::fa.parallel", "EFA.MRFA", "random.polychor.pa", "EFAtools"),
+  "bifactor model" = c("mirt::bfactor", "psych::omega", "psych::schmid", "BifactorIndicesCalculator"),
+  "generalizability theory G study and D study" = c("gtheory", "gtheoryr", "DMAR"),
+  "intraclass correlation for several raters" = c("irr::icc", "psych::ICC"),
+  "fleiss kappa" = c("irr::kappam.fleiss"),
+  "krippendorff alpha" = c("irr::kripp.alpha", "krippendorffsalpha", "icr"),
+  "item difficulty and discrimination, classical item analysis" = c("CTT", "ShinyItemAnalysis", "itemanalysis", "sjPlot", "psychometric::item.exam"),
+  "distractor analysis" = c("CTT", "ShinyItemAnalysis", "itemanalysis"),
+  "split-half reliability" = c("psych::splitHalf", "splithalfr", "splithalf", "multicon"),
+  "standard error of measurement" = c("psychometric::SE.Meas", "psychometric::SE.Est", "psych"),
+  "correct a correlation for attenuation" = c("psych::correct.cor", "psychometric", "psychmeta"),
+  "reliability in a multilevel factor model" = c("misty", "semTools", "multilevelTools"),
+  "validate the Q-matrix of a cognitive diagnosis model" = c("GDINA::Qval", "cdmTools", "CDM", "NPCD"),
+  "latent profile analysis" = c("tidyLPA", "mclust", "multilevLCA"),
+  "find DIF with Rasch trees" = c("psychotree"),
+  "smooth score distributions with a log-linear model before equating" = c("equate", "kequate"),
+  "kernel equating" = c("kequate"),
+  "chained equating with common items and nonequivalent groups" = c("equate", "kequate", "SNSequate"),
+  "joint model of response times and accuracy" = c("LNIRT"),
+  "tetrachoric correlations" = c("psych::tetrachoric", "polycor", "sirt::tetrachoric2"),
+  "content validity ratio" = c("psychometric::CVratio"),
+  "Bradley-Terry model" = c("BradleyTerry2", "psychotools::btmodel", "prefmod", "BradleyTerryScalable"),
+  "multidimensional scaling" = c("smacof"),
+  "person-item map" = c("eRm::plotPImap", "WrightMap"),
+  "exploratory factor analysis with oblimin rotation" = c("psych::fa", "GPArotation", "EFAtools"),
+  "average variance extracted and discriminant validity" = c("semTools"),
+  "RMSEA and CFI of a structural equation model" = c("lavaan", "semTools"),
+  "network model of questionnaire items" = c("bootnet", "qgraph", "psychonetrics", "EGAnet")
+)
 rank_of <- function(query, good) {
   ids <- kb_search(query, n = 10, con = con)$id
   hit <- which(ids %in% good | split_ids(ids)$package %in% good)
   if (length(hit)) hit[1] else NA
 }
-ranks <- function() mapply(rank_of, names(gold), gold)
+ranks <- function(questions) mapply(rank_of, names(questions), questions)
+summary_of <- function(r) {
+  sprintf("in the top 10: %d of %d; first: %d; mean reciprocal rank %.2f",
+          sum(!is.na(r)), length(r), sum(r == 1, na.rm = TRUE), mean(ifelse(is.na(r), 0, 1 / r)))
+}
 if (!exists("quiet_check")) {
-  r <- ranks()
-  print(data.frame(rank = r))
-  cat(sprintf("found in top 10: %d of %d; mean reciprocal rank %.2f\n",
-              sum(!is.na(r)), length(r), mean(ifelse(is.na(r), 0, 1 / r))))
+  for (set in c("gold", "unseen")) {
+    r <- ranks(get(set))
+    print(data.frame(rank = r))
+    cat(set, summary_of(r), "\n")
+  }
 }

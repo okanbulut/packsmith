@@ -17,7 +17,7 @@ kb_build()
 ```
 
 `kb_build()` downloads the CRAN index and the help pages of 587 psychometric
-packages. It takes about two minutes and 120 MB of disk space, and it needs no AI
+packages. It takes two to five minutes and 120 MB of disk space, and it needs no AI
 key. Run it again whenever you want newer packages.
 
 ## Search it
@@ -32,8 +32,8 @@ kb_search("differential item functioning")$id
 "CDM::gdina.dif"  "mirt::DTF"  "sirt::dif.logistic.regression"  "mirt::DRF"  ...
 ```
 
-Each result also has a title, the methods it covers, its licence and a link to its
-help page.
+Each result also has a title, the methods it covers, its licence, the number of
+other CRAN packages that call it, and a link to its help page.
 
 ## Choose an AI model
 
