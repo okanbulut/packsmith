@@ -295,4 +295,5 @@ The design and what changed while building are in `specs/2026-12-29-mcp-design.m
 - R is started without the person's `.Rprofile`. One that prints would disturb the connection, and one of a project with renv would hide packsmith. Options set there do not apply in an app
 - apps may start R without a language setting (R then uses "C"). The server chooses UTF-8 itself, or names with accents would be damaged
 - an app that is killed leaves the build waiting for up to an hour, or until its folder is gone
-- not tested: a real AI in either app, Codex's own question before `get_consent`, and whether Claude Code always uses the helper
+- the first real build in Claude Code worked: alpha with a bootstrap interval, `matched`, right on all 4 known answers, 6 minutes. Claude Code showed the plan and the report word for word, waited for the yes to the plan and to keeping the package, and by its own account gave the checks to the helper with only the number of the build. It tried its code out in R before handing it in, which an AI behind an API key cannot do
+- not tested: a real build in Codex, a request to install packages or run risky code with a real AI, and a check that has to be reworked
