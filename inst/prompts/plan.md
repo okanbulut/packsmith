@@ -1,5 +1,10 @@
-Plan the package. These existing functions were found in a knowledge base of
-CRAN packages:
+Plan the package that the researcher asked for:
+
+<request>
+{{description}}
+</request>
+
+These existing functions were found in a knowledge base of CRAN packages:
 
 {{candidates}}
 

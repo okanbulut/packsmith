@@ -276,5 +276,12 @@ A draft of 73 statements was reviewed by the author of packsmith, who is a psych
 - a comparison is also refused as circular if the two functions belong to related methods and one calls the other. In the stored plans this refuses none of 65 comparisons
 - "reliability" matches 424 help topics. The search scores do not change
 - the relations are not used to rank a search: in a trial with the draft they answered one more of 58 questions
-- not tested yet: whether plans get better checks with a real AI
+- tested with OpenAI on requests 4, 9, 11, 13, 29 and 44, each planned once with and once without the relations (the block of text and its rule), judged without knowing which was which: no benefit shown. No plan used a relation. Of the 12 plans, 11 had an independent function to compare with. For split-half reliability only the plan with relations had one, but it did not come from a relation, and one plan each cannot tell this from chance
+- little can be expected: 16 methods have functions in fewer than 3 packages, and only linear and kernel equating among them have a method to compare with. The relations stay, because they did no visible harm and searches use them too
 - an older knowledge base gets the relations and all new names when it is opened (6 seconds, once, from the version of 28 December)
+
+### The third try had lost the request (29 December 2026)
+
+Found while testing the relations. If two plans in a row cannot be used, `ask_until_usable()` clears the conversation and repeats the instructions. Those in `plan.md` did not hold the request, which was only in the earlier question on what to search for. So the AI had to guess from the list of functions what was wanted. Now `plan.md` holds the request. `change_package()` was not affected, because `change.md` always held the change.
+
+- in the first 12 test plans the test setup had left out the request in the same way, so they were not used. All 24 plans cost about $0.35

@@ -33,6 +33,16 @@ test_that("a reused function that does not exist is sent back, then refused", {
   expect_error(ask(bad, bad, bad, con = con), "careless::made_up")
 })
 
+test_that("the last try, a new conversation, still says what was asked for", {
+  con <- local_toy_kb()
+  request <- "Flag respondents by their longest run of equal answers"
+  empty <- plan_reply(functions = list(), checks = list())
+  chat <- fake_chat(list(look_reply("long string"), empty, empty, plan_reply()))
+  plan_package(request, chat = chat, con = con)
+  expect_length(chat$log$prompts, 4)
+  expect_match(chat$log$prompts[4], request, fixed = TRUE)
+})
+
 test_that("a comparison with a function that does not exist is refused", {
   bad <- plan_reply(checks = list(list(
     fun = "flag_careless", kind = "match", against = "difR::nope", description = "x"
