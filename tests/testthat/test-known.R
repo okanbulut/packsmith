@@ -220,7 +220,7 @@ test_that("everyone who plans, writes or checks is given the definition", {
   expect_equal(explain, c(FALSE, TRUE, TRUE, FALSE, FALSE))
   expect_match(chat$log$prompts[1], "toy_mean")
   expect_match(paste(said, collapse = ""), "right on a test case with a known answer")
-  expect_match(my_packages()$evidence, "average: matched (right on a test case with a known answer)", fixed = TRUE)
+  expect_match(my_packages()$evidence, "average: matched (right on a test case with a known answer for mean)", fixed = TRUE)
   expect_equal(unlist(saved_plan(find_made("toypkg"))$methods), "toy_mean")
 })
 
@@ -375,4 +375,18 @@ test_that("a right known answer makes up for a check that would miss small mista
   toy <- known_package(average(), "list(mean = average(x))", checks = coarse)
   results <- run_checks(toy$path, full = FALSE)
   expect_length(misses_small(toy$path, label_evidence(toy$plan, results), results), 0)
+})
+
+test_that("the remark says what the known answers are about", {
+  asks <- function(names) lapply(stats::setNames(nm = names), function(n) list(what = n, answer = 3, within = 0.001))
+  remark <- function(names, lines, returns = names) {
+    case <- toy_case(asks = asks(names))
+    local_toy_cases(case)
+    toy <- known_package(average(), lines, case, returns)
+    known_remarks(run_checks(toy$path, full = FALSE), toy$path)[["average"]]
+  }
+  expect_equal(remark("mean", "list(mean = average(x))"), "right on a test case with a known answer for mean")
+  # Only what the package was asked for counts.
+  expect_equal(remark(c("mean_score", "sum"), "list(mean_score = average(x))", "mean_score"),
+               "right on a test case with a known answer for mean score")
 })

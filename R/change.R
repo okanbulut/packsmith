@@ -108,7 +108,7 @@ plan_change <- function(old, change, chat, con) {
   if (!is.null(found$question)) {
     return(new_plan(list(question = found$question, functions = list()), change))
   }
-  plan <- ask_until_usable(
+  plan <- ask_for_plan(
     chat,
     with_definitions(prompt(
       "change.md", rules = prompt("rules.md"), plan = plan_as_text(old),
@@ -116,7 +116,7 @@ plan_change <- function(old, change, chat, con) {
     ), union(unlist(old$methods), found$methods), follow = TRUE),
     change_type(),
     read = function(reply) tidy_plan(merge_change(old, reply), found$named),
-    problems_in = function(plan) c(change_problems(plan), plan_problems(plan, con, found$named)),
+    problems_in = function(plan) c(change_problems(plan), plan_problems(plan, con, found$named)), con,
     failure = "The AI could not produce a usable plan for this change.",
     hint = c(i = "Nothing was changed. Try again, or describe the change in more detail.")
   )

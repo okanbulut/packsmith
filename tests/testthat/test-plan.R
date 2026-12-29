@@ -222,3 +222,118 @@ test_that("a plan says what has to be installed for it", {
   expect_match(text, "To install:\n  ccc\nWriting:", fixed = TRUE)
   expect_no_match(shown(list("stats::sd")), "To install")
 })
+
+# ---- Main results ------------------------------------------------------------
+
+# Two functions for alpha. Only the second also gives an interval.
+local_alphas <- function(env = parent.frame()) {
+  con <- local_kb(env)
+  packages <- rbind(package_row("onealpha"), package_row("twoalpha"))
+  packages$depends <- list(character(), character())
+  kb_fill(con, packages, rbind(
+    function_row("onealpha::alpha", "Cronbach's alpha", "Internal consistency.", "|alpha|"),
+    function_row("twoalpha::alpha_boot", "Cronbach's alpha",
+                 "With a bootstrap confidence interval.", "|alpha_boot|")
+  ))
+  con
+}
+
+alpha_plan <- function(why = NULL, compare = FALSE, ...) {
+  check <- function(kind, against, result) {
+    list(fun = "raw_alpha", kind = kind, against = against, results = list(result), description = "x")
+  }
+  plan_reply(
+    name = "alphaci", title = "Coefficient Alpha with a Confidence Interval",
+    functions = list(one_function("raw_alpha", results = list(
+      list(name = "alpha"), list(name = "confidence interval", not_compared = why)
+    ))),
+    checks = c(
+      list(check("match", "onealpha::alpha", "alpha"), check("recover", NULL, "confidence interval")),
+      if (compare) list(check("match", "twoalpha::alpha_boot", "Confidence Interval"))
+    ), ...
+  )
+}
+
+shown_plan <- function(plan) gsub("\\s+", " ", paste(capture.output(print(plan)), collapse = " "))
+
+test_that("every main result is compared with an existing function, if there is one", {
+  got <- ask(alpha_plan(), alpha_plan(compare = TRUE), request = "Alpha", con = local_alphas())
+  expect_match(got$log$prompts[3], "the confidence interval of raw_alpha()", fixed = TRUE)
+  expect_match(got$log$prompts[3], "twoalpha::alpha_boot", fixed = TRUE)
+  expect_match(got$log$prompts[3], "With a bootstrap confidence interval.", fixed = TRUE)
+  expect_no_match(got$log$prompts[3], "the alpha of raw_alpha()", fixed = TRUE)
+  expect_length(got$plan$checks, 3)
+  shown <- shown_plan(got$plan)
+  expect_match(shown, "raw_alpha(), alpha: compared with onealpha::alpha().", fixed = TRUE)
+  expect_no_match(shown, "Not compared")
+})
+
+test_that("a result that is not compared needs a reason that names a function", {
+  why <- "twoalpha::alpha_boot() resamples items, not persons."
+  got <- ask(alpha_plan("There is none."), alpha_plan(why), request = "Alpha", con = local_alphas())
+  expect_match(got$log$prompts[3], "twoalpha::alpha_boot", fixed = TRUE)
+  expect_length(got$log$prompts, 3)
+  expect_match(shown_plan(got$plan), paste(
+    "Not compared with an existing function: raw_alpha(), confidence interval:", why
+  ), fixed = TRUE)
+  # A made-up function is no reason.
+  got <- ask(alpha_plan("made::up() differs."), alpha_plan(why), request = "Alpha", con = local_alphas())
+  expect_length(got$log$prompts, 3)
+  # Without any function that could do it, every reason will do.
+  empty <- local_kb()
+  kb_fill(empty, cbind(package_row("onealpha"), depends = I(list(character()))),
+          function_row("onealpha::alpha", "Cronbach's alpha", "", "|alpha|"))
+  expect_length(ask(alpha_plan("There is none."), request = "Alpha", con = empty)$log$prompts, 2)
+})
+
+test_that("a missing comparison never stops the build, but the person sees it", {
+  got <- ask(alpha_plan(), alpha_plan(), alpha_plan(), request = "Alpha", con = local_alphas())
+  expect_equal(got$plan$name, "alphaci")
+  expect_match(shown_plan(got$plan), "raw_alpha(), confidence interval: the plan gives no reason", fixed = TRUE)
+  # Another problem still does.
+  bad <- alpha_plan(existing = "no::such")
+  expect_error(ask(bad, bad, bad, request = "Alpha", con = local_alphas()), "no::such")
+  # The last plan without other problems is used.
+  got <- ask(alpha_plan(), bad, bad, request = "Alpha", con = local_alphas())
+  expect_equal(got$plan$name, "alphaci")
+})
+
+test_that("a reason is dropped if the result is compared after all", {
+  got <- ask(alpha_plan("onealpha::alpha() has none.", compare = TRUE), request = "Alpha", con = local_alphas())
+  expect_length(got$log$prompts, 2)
+  expect_null(got$plan$functions[[1]]$results[[2]]$not_compared)
+})
+
+test_that("a plan names the main results, and a check for each", {
+  con <- local_alphas()
+  sent_back <- function(change) {
+    bad <- change(alpha_plan(compare = TRUE))
+    ask(bad, alpha_plan(compare = TRUE), request = "Alpha", con = con)$log$prompts[3]
+  }
+  expect_match(sent_back(function(plan) {
+    plan$functions[[1]]$results <- list()
+    plan
+  }), "raw_alpha() does not say what its main results are", fixed = TRUE)
+  expect_match(sent_back(function(plan) {
+    plan$checks <- plan$checks[2:3]
+    plan$functions[[1]]$results[[1]]$not_compared <- "onealpha::alpha() differs."
+    plan
+  }), "No check confirms the alpha of raw_alpha()", fixed = TRUE)
+  expect_match(sent_back(function(plan) {
+    plan$checks[[1]]$results <- list("alpha", "p-value")
+    plan
+  }), "'p-value', which is not among the results of raw_alpha()", fixed = TRUE)
+})
+
+test_that("results that a weaker model writes in another form do not stop a plan", {
+  loose <- alpha_plan(compare = TRUE)
+  loose$functions[[1]]$results <- list("alpha", list(name = NULL), list(name = "confidence interval", not_compared = "none"))
+  loose$checks[[1]]$results <- "alpha"
+  got <- ask(loose, request = "Alpha", con = local_alphas())
+  expect_length(got$log$prompts, 2)
+  expect_equal(result_names(got$plan$functions[[1]]), c("alpha", "confidence interval"))
+  none <- alpha_plan()
+  none$functions[[1]]$results <- list(list(name = NULL))
+  got <- ask(none, none, none, request = "Alpha", con = local_alphas())
+  expect_no_match(shown_plan(got$plan), "Not compared")
+})

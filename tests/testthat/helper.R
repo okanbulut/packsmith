@@ -140,8 +140,26 @@ replace_fields <- function(x, new) {
   x
 }
 
+# Every function has main results, and every check says which ones it confirms. Most
+# tests are about something else, so this names one result where a test names none.
+name_results <- function(reply) {
+  compared <- unlist(lapply(reply$checks, function(check) if (check$kind == "match") check$fun))
+  reply$functions <- lapply(reply$functions, function(f) {
+    if (is.null(f$results)) f$results <- list(list(
+      name = "result",
+      not_compared = if (!f$name %in% compared) "stats::median() comes closest, but does something else."
+    ))
+    f
+  })
+  reply$checks <- lapply(reply$checks, function(check) {
+    if (is.null(check$results)) check$results <- list("result")
+    check
+  })
+  reply
+}
+
 plan_reply <- function(...) {
-  replace_fields(list(
+  name_results(replace_fields(list(
     name = "flagcare",
     title = "Flag Careless Respondents",
     question = NULL,
@@ -158,7 +176,7 @@ plan_reply <- function(...) {
       fun = "flag_careless", kind = "recover", against = NULL,
       description = "Simulated straightliners are flagged."
     ))
-  ), list(...))
+  ), list(...)))
 }
 
 # A tiny real package on disk: one function, and the given check files.
@@ -261,7 +279,7 @@ quietly <- function(code) {
 
 # What the AI answers when asked to plan a change.
 change_reply <- function(functions = list(), checks = list(), remove = list(), ...) {
-  list(functions = functions, checks = checks, remove = remove, ...)
+  name_results(list(functions = functions, checks = checks, remove = remove, ...))
 }
 
 one_function <- function(name, uses = list(), arguments = "x", ...) {
@@ -300,4 +318,36 @@ adding_spread <- function(number = 2L) list(
     missing = list(list(fun = "spread", code = test_code(
       "expect_equal(spread(c(1, NA, 3)), sqrt(2))")))
   )
+)
+
+# ---- A function with two main results ------------------------------------------
+
+# describe() returns the mean, which base::mean() confirms, and the spread.
+two_results <- function(spread = NULL, against = NULL, ...) {
+  plan_reply(
+    name = "toypkg", title = "Mean and Spread",
+    functions = list(one_function(
+      "describe", returns = "A list with mean and spread.",
+      results = list(list(name = "mean"), list(name = "spread", not_compared = spread))
+    )),
+    checks = list(
+      list(fun = "describe", kind = "match", against = "base::mean", results = list("mean"),
+           description = "Equal to the mean."),
+      list(fun = "describe", kind = if (is.null(against)) "recover" else "match",
+           against = against, results = list("spread"), description = "Worked out by hand.")
+    ), ...
+  )
+}
+
+describe_code <- function() list(functions = list(code_for("describe", body =
+  "{ x <- x[!is.na(x)]; m <- sum(x) / length(x); list(mean = m, spread = sqrt(sum((x - m)^2) / (length(x) - 1))) }")))
+
+# Whole numbers would look like counts, which packsmith leaves alone when it tests how
+# strict a check is.
+describe_checks <- function() list(
+  checks = list(
+    list(number = 1L, code = test_code("expect_equal(describe(c(1, 2, 7))$mean, base::mean(c(1, 2, 7)))")),
+    list(number = 2L, code = test_code("expect_equal(describe(c(1, 2, 4))$spread, sqrt(7 / 3))"))
+  ),
+  missing = list(list(fun = "describe", code = test_code("expect_equal(describe(c(1, NA, 3))$mean, 2)")))
 )

@@ -371,3 +371,36 @@ test_that("code that does without a planned function is accepted in the end", {
     "but the code does not"
   )
 })
+
+test_that("the report says what confirmed each result", {
+  local_home()
+  build <- function(...) {
+    said <- capture_messages(capture.output(make_package("Mean and spread", fake_chat(list(...)), ask = FALSE)))
+    gsub("\\s+", " ", cli::ansi_strip(paste(said, collapse = " ")))
+  }
+  why <- "stats::median() comes closest, but is no spread."
+  said <- build(look_reply("mean"), two_results(why), describe_code(), describe_checks())
+  expect_match(said, paste(
+    "describe(): matched, but not in every result mean: agrees with base::mean() spread:",
+    "confirmed only by the AI's own calculation or simulation"
+  ), fixed = TRUE)
+  expect_equal(my_packages()$evidence, paste(
+    "describe: matched (spread: confirmed only by the AI's own calculation or simulation)"
+  ))
+  expect_equal(read_marker(find_made("toypkg"))$confirmed$describe$mean, "agrees with base::mean()")
+  suppressMessages(drop_package("toypkg"))
+
+  checks <- describe_checks()
+  checks$checks[[2]]$code <- test_code("expect_equal(describe(c(1, 2, 6))$spread, stats::sd(c(1, 2, 6)))")
+  said <- build(look_reply("mean"), two_results(against = "stats::sd"), describe_code(), checks)
+  expect_match(said, paste(
+    "describe(): matched, agrees with independent existing functions mean: agrees with",
+    "base::mean() spread: agrees with stats::sd()"
+  ), fixed = TRUE)
+  expect_equal(my_packages()$evidence, "describe: matched")
+  suppressMessages(drop_package("toypkg"))
+
+  # One result needs no list.
+  said <- build(look_reply("mean"), average_plan(), average_code(), average_checks())
+  expect_match(said, "average(): matched, agrees with base::mean() Try it", fixed = TRUE)
+})

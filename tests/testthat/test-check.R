@@ -920,3 +920,56 @@ test_that("the label says when its checks would miss small mistakes", {
   expect_equal(two$remark, "its checks would miss small mistakes in a{b")
   expect_match(two$said, "small mistakes in a{b)", fixed = TRUE)
 })
+
+# ---- What confirms each result -----------------------------------------------
+
+own_work <- "confirmed only by the AI's own calculation or simulation"
+
+test_that("each main result says what confirms it", {
+  plan <- two_results()
+  tests <- data.frame(
+    fun = "describe", which = c("1", "2", "missing"), passed = 1, failed = 0, skipped = 0,
+    crash = "", blind = FALSE, chance = FALSE
+  )
+  confirms <- function(change = identity, plan = two_results()) {
+    what_confirms(plan, "describe", list(ran = TRUE, results = change(tests)))
+  }
+  expect_equal(confirms(), c(mean = "agrees with base::mean()", spread = own_work))
+  expect_equal(confirms(plan = two_results(against = "stats::sd"))[["spread"]], "agrees with stats::sd()")
+  expect_equal(confirms(function(x) replace_fields(x, list(failed = c(0, 1, 0))))[["spread"]],
+               "a check of it did not pass")
+  expect_equal(confirms(function(x) x[-2, ])[["spread"]], "nothing confirms it")
+  expect_equal(confirms(function(x) replace_fields(x, list(chance = c(FALSE, TRUE, FALSE))))[["spread"]],
+               "nothing confirms it")
+  # Known answers are named beside the label. They may or may not be about this result.
+  known <- function(x) rbind(x[-2, ], replace_fields(x[2, ], list(which = "known-toy_mean-1")))
+  expect_equal(confirms(known)[["spread"]], "no other check confirms it")
+  # Two comparisons, and a check that is about both results.
+  plan$checks[[2]] <- list(fun = "describe", kind = "match", against = "stats::sd", results = list("Mean ", "spread"))
+  expect_equal(confirms(plan = plan), c(
+    mean = "agrees with base::mean() and stats::sd()", spread = "agrees with stats::sd()"
+  ))
+  # A plan from an earlier version names no results.
+  plan$functions[[1]]$results <- NULL
+  expect_length(confirms(plan = plan), 0)
+  expect_length(what_confirms(two_results(), "describe", list(ran = FALSE, results = tests)), 0)
+})
+
+test_that("the author of the checks says which results the other function does not give", {
+  toy <- local_toy_package("average <- function(x) x")
+  plan <- two_results()
+  plan$checks <- list(replace_fields(plan$checks[[1]], list(results = list("mean", "spread"))))
+  plan <- structure(plan, class = "packsmith_plan")
+  reply <- describe_checks()
+  reply$checks <- list(replace_fields(reply$checks[[1]], list(own = list("Spread", "something else"))))
+  chat <- fake_chat(list(reply))
+  expect_message(plan <- write_checks(plan, chat, toy$path),
+                 "base::mean()` does not give the spread of `describe()", fixed = TRUE)
+  expect_match(chat$log$prompts, "1. describe() - match against base::mean(), to confirm: mean; spread.", fixed = TRUE)
+  tests <- data.frame(
+    fun = "describe", which = c("1", "missing"), passed = 1, failed = 0, skipped = 0,
+    crash = "", blind = FALSE, chance = FALSE
+  )
+  expect_equal(what_confirms(plan, "describe", list(ran = TRUE, results = tests)),
+               c(mean = "agrees with base::mean()", spread = own_work))
+})

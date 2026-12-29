@@ -27,6 +27,10 @@ Rules:
     search or sample at random, such as Metropolis-Hastings, the bootstrap or random
     splits, never agree that closely, with others or with themselves: allow them half a
     standard error of the estimate.
+  - Test every result named after "to confirm". A mistake in any of them must make the
+    test fail. If the function in `against` gives only some of them, name the others in
+    `own`, and confirm those in the same code with known answers, or with your own
+    calculation in base R. The researcher is told which results were really compared.
   - If the function named in `against` does not return what the check is about, or
     needs something that the data cannot give, say why in `cannot`. Then confirm the
     same numbers with known answers, or with your own calculation in base R. Never

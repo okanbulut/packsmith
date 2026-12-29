@@ -384,8 +384,12 @@ misses_small <- function(path, labels, results, seconds = time_limit() / 2) {
 name_places <- function(places) {
   places <- sub("^\\$", "", places)
   if (length(places) > 4) places <- c(places[1:3], paste(length(places) - 3, "more"))
-  last <- length(places)
-  if (last < 2) places else paste(paste(places[-last], collapse = ", "), "and", places[last])
+  in_words(places)
+}
+
+in_words <- function(x) {
+  last <- length(x)
+  if (last < 2) x else paste(paste(x[-last], collapse = ", "), "and", x[last])
 }
 
 # Whether chance decides a check: with other random data it ends differently, although
@@ -599,6 +603,11 @@ run_checks <- function(path, approve = refuse_risky, full = TRUE, doubted = char
 # The checks that speak against the code. One that chance decides does not.
 is_problem <- function(tests) tests$failed > 0 & !tests$chance
 
+# The checks that ran, passed and would have noticed wrong numbers.
+counted <- function(tests) {
+  tests$which[tests$passed > 0 & tests$skipped == 0 & !tests$blind & !tests$chance]
+}
+
 # One label per planned function. Only a check that ran, passed and was not
 # skipped counts as evidence, and any failure outweighs everything else. A check
 # that chance decides counts neither way. Every check that was planned must have passed.
@@ -609,7 +618,7 @@ label_evidence <- function(plan, results) {
   label <- function(fun) {
     mine <- tests[tests$fun %in% fun, ]
     if (!results$ran || any(is_problem(mine))) return("failed")
-    good <- mine$which[mine$passed > 0 & mine$skipped == 0 & !mine$blind & !mine$chance]
+    good <- counted(mine)
     planned <- which(fun_of == fun & kinds != "none")
     if (length(planned) == 0 || !all(as.character(planned) %in% good)) {
       if (any(is_known(good))) "recovered" else "unverified"
@@ -621,6 +630,29 @@ label_evidence <- function(plan, results) {
   vapply(stats::setNames(names, names), label, "")
 }
 
+# What stands behind each main result of a function, in words. Empty if the plan names no
+# results, or if the checks never ran.
+what_confirms <- function(plan, fun, results) {
+  f <- plan$functions[[match(fun, names_of(plan$functions))]]
+  if (!results$ran || length(f$results) == 0) return(character())
+  mine <- results$results[results$results$fun %in% fun, ]
+  wrong <- mine$which[is_problem(mine)]
+  good <- setdiff(counted(mine), wrong)
+  known <- any(is_known(good))
+  vapply(stats::setNames(nm = result_names(f)), function(result) {
+    about <- checks_about(plan, fun, result)
+    if (any(as.character(about) %in% wrong)) return("a check of it did not pass")
+    passed <- Filter(function(check) check$kind != "none", plan$checks[about[as.character(about) %in% good]])
+    existing <- unique(unlist(lapply(passed, function(check) if (compares(check, result)) check$against)))
+    if (length(existing)) paste("agrees with", in_words(paste0(existing, "()")))
+    else if (length(passed)) "confirmed only by the AI's own calculation or simulation"
+    else if (known) "no other check confirms it"
+    else "nothing confirms it"
+  }, "")
+}
+
+is_agreement <- function(confirmed) startsWith(as.character(confirmed), "agrees with")
+
 # The parts of a function that the plan says nothing can confirm.
 unconfirmed <- function(plan, fun) {
   open <- Filter(function(check) check$fun == fun && check$kind == "none", plan$checks)
@@ -628,8 +660,8 @@ unconfirmed <- function(plan, fun) {
 }
 
 # What a reader should know besides the label.
-evidence_remarks <- function(plan, labels, corrected, results, weak = character()) {
-  known <- known_remarks(results)
+evidence_remarks <- function(plan, labels, corrected, results, weak = character(), path = NULL) {
+  known <- known_remarks(results, path)
   mended <- check_parts(corrected$file)
   mended <- c(mended$fun, results$results$fun[results$results$which %in% mended$which[is_known(mended$which)]])
   remarks <- lapply(stats::setNames(names(labels), names(labels)), function(fun) {
@@ -660,6 +692,9 @@ checks_type <- function() {
         "Only if the function in `against` does not return what has to be confirmed: why, in one short sentence.",
         required = FALSE
       ),
+      own = ellmer::type_array(ellmer::type_string(
+        "A result this check has to confirm, but that the function in `against` does not return, so the code confirms it in another way."
+      ), required = FALSE),
       code = code
     )),
     missing = ellmer::type_array(ellmer::type_object(
@@ -791,7 +826,8 @@ write_checks <- function(plan, chat, path, only = names_of(plan$functions)) {
     paste0(
       i, ". ", check$fun, "() - ", check$kind,
       if (!is.null(check$against)) paste0(" against ", check$against, "()"),
-      ": ", check$description
+      if (length(check$results)) paste0(", to confirm: ", paste(unlist(check$results), collapse = "; "), ". ") else ": ",
+      check$description
     )
   }, "")
   ask <- with_definitions(prompt(
@@ -818,12 +854,15 @@ write_checks <- function(plan, chat, path, only = names_of(plan$functions)) {
   )
   usable <- list()
   cannot <- list()
+  own <- list()
   reason_for <- function(want) if (!want$missing) cannot[[as.character(want$number)]]
   files <- ask_until_usable(
     chat, ask, checks_type(),
     read = function(reply) {
       cannot <<- list()
+      own <<- list()
       for (entry in reply$checks) {
+        own[[as.character(entry$number)]] <<- unlist(entry$own)
         if (nzchar(entry$cannot %||% "")) cannot[[as.character(entry$number)]] <<- entry$cannot
       }
       code <- lapply(wanted_files, function(want) {
@@ -850,7 +889,17 @@ write_checks <- function(plan, chat, path, only = names_of(plan$functions)) {
   for (want in wanted_files) {
     if (want$file %in% names(files)) {
       used <- used_functions(files[[want$file]])
-      if (is.null(want$against) || want$against %in% paste0(used$package, "::", used$name)) next
+      if (is.null(want$against)) next
+      about <- unlist(plan$checks[[want$number]]$results)
+      alone <- about[tolower(trimws(about)) %in% tolower(trimws(own[[as.character(want$number)]]))]
+      if (want$against %in% paste0(used$package, "::", used$name) &&
+          (length(alone) == 0 || length(alone) < length(about))) {
+        if (length(alone)) {
+          plan$checks[[want$number]]$own <- as.list(alone)
+          cli::cli_inform(c("i" = "{.fn {want$against}} does not give the {alone} of {.fn {want$fun}}, so known answers are used for {?it/them}."))
+        }
+        next
+      }
       reason <- reason_for(want)
       cli::cli_inform(c("i" = "{.fn {want$against}} cannot confirm {.fn {want$fun}}, so known answers are used. {reason}"))
       plan$checks[[want$number]]$kind <- "recover"

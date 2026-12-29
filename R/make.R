@@ -42,6 +42,12 @@ install_from_cran <- function(packages) {
 #' * `failed`: a check did not pass. Either the code or the check is wrong, so do
 #'   not rely on the function until you have looked at both.
 #'
+#' The report also says what confirmed each main result of a function, such as an
+#' estimate and its confidence interval: an existing function, or only the AI's own
+#' calculation or simulation. packsmith asks the AI to compare every main result with an
+#' existing function, or to say in the plan which one comes closest and why it cannot be
+#' used.
+#'
 #' Every check in the plan must pass for `matched` or `recovered`. The checks are
 #' written by a separate AI conversation that never sees the code. If one
 #' disagrees with the code, it is reworked once without showing what the code
@@ -193,14 +199,17 @@ finish_build <- function(plan, chat, coder, path, approve, corrected = no_revisi
   evidence <- label_evidence(plan, results)
   corrected <- rbind(corrected, results$revised)
   weak <- misses_small(path, evidence, results)
-  remarks <- evidence_remarks(plan, evidence, corrected, results, weak)
+  remarks <- evidence_remarks(plan, evidence, corrected, results, weak, path)
+  confirmed <- lapply(stats::setNames(nm = names(evidence)), function(fun) {
+    as.list(what_confirms(plan, fun, results))
+  })
   write_marker(
     path, plan = plan_as_text(plan), status = "draft",
-    evidence = as.list(evidence), remarks = remarks,
+    evidence = as.list(evidence), remarks = remarks, confirmed = confirmed,
     errors = as.list(results$errors), corrected_checks = corrected,
     repairs = results$repairs %||% 0
   )
-  list(results = results, evidence = evidence, remarks = remarks)
+  list(results = results, evidence = evidence, remarks = remarks, confirmed = confirmed)
 }
 
 # Plan, and with a person present, talk it over until they say yes or cancel. Then
@@ -315,16 +324,31 @@ evidence_meaning <- c(
   failed = "a check did not pass; the code or the check may be wrong"
 )
 
+# What a label means for one function, given what confirms each of its main results.
+meaning_of <- function(label, confirmed) {
+  if (label != "matched" || length(confirmed) == 0) return(evidence_meaning[[label]])
+  if (!all(is_agreement(confirmed))) return("but not in every result")
+  if (length(confirmed) == 1) confirmed[[1]] else "agrees with independent existing functions"
+}
+
 report <- function(plan, done, started, path) {
   results <- done$results
   evidence <- done$evidence
   remarks <- done$remarks
   escape <- function(x) gsub("}", "}}", gsub("{", "{{", x, fixed = TRUE), fixed = TRUE)
   symbol <- c(matched = "v", recovered = "v", unverified = "!", failed = "x")
-  lines <- paste0(names(evidence), "(): ", evidence, ", ", evidence_meaning[evidence])
-  with <- names(evidence) %in% names(remarks)
-  lines[with] <- paste0(lines[with], " (", escape(unlist(remarks[names(evidence)[with]])), ")")
-  names(lines) <- symbol[evidence]
+  lines <- unlist(lapply(names(evidence), function(fun) {
+    label <- evidence[[fun]]
+    confirmed <- unlist(done$confirmed[[fun]])
+    each <- length(confirmed) > 1 && any(confirmed != "nothing confirms it")
+    c(
+      stats::setNames(escape(paste0(
+        fun, "(): ", label, ", ", meaning_of(label, confirmed),
+        if (!is.null(remarks[[fun]])) paste0(" (", remarks[[fun]], ")")
+      )), symbol[[label]]),
+      if (each) stats::setNames(escape(paste0(names(confirmed), ": ", confirmed)), rep(" ", length(confirmed)))
+    )
+  }))
   minutes <- as.numeric(difftime(Sys.time(), started, units = "mins"))
   cli::cli_inform(c("", paste0("{.strong ", plan$name, "} ", plan$version, if (length(plan$version)) " ", "took ",
                               format(round(minutes, 1), nsmall = 1), " minutes."), lines))

@@ -54,8 +54,10 @@ my_packages <- function() {
     marker <- read_marker(path)
     evidence <- unlist(marker$evidence)
     noted <- vapply(names(evidence), function(fun) {
-      remark <- marker$remarks[[fun]]
-      if (is.null(remark)) "" else paste0(" (", remark, ")")
+      confirmed <- unlist(marker$confirmed[[fun]])
+      alone <- if (evidence[[fun]] == "matched") confirmed[!is_agreement(confirmed)]
+      remark <- c(marker$remarks[[fun]], paste0(names(alone), ": ", alone, recycle0 = TRUE))
+      if (length(remark)) paste0(" (", paste(remark, collapse = "; "), ")") else ""
     }, "")
     data.frame(
       name = marker$name,

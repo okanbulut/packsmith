@@ -33,8 +33,18 @@
   `list("x -> m" = "w")`.
 - `missing`: say exactly what the function does with missing responses (NA).
   Real response data nearly always has some.
-- `checks`: give at least one check per function, saying how its numbers can be
-  confirmed. Choose the strongest kind that applies:
+- `results`: the main results of each function, one entry each: every number that the
+  researcher asked for. An estimate, its confidence interval, its standard error and a
+  p-value are separate results, because one can be right while another is wrong. Leave
+  out by-products, such as counts of persons.
+- `checks`: say how the numbers can be confirmed. Name in `results` which main results a
+  check confirms, by the same names. Every main result needs a check, and a `match`
+  check if any existing function gives it. That can be another function than for the
+  other results: look at the usage lines above, where an argument such as `CI = FALSE`
+  or `se` shows what else a function returns. The function must return that very
+  result: an interval from a formula does not confirm one from a bootstrap. Only if none
+  does, say in `not_compared` which function comes closest, and why it cannot confirm
+  this result. The researcher reads this. Choose the strongest kind that applies:
   - `match`: the function calculates something that an existing function also
     calculates. Give that function's id in `against`. It must be independent, so
     never name a function that this package itself reuses, or one of the same method that

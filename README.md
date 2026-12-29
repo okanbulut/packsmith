@@ -62,6 +62,20 @@ version before is always kept.
 | `unverified` | Runs, but nothing confirms the numbers |
 | `failed` | A check did not pass. The code or the check is wrong, so look at both first |
 
+One label covers the whole function, so the report also says what confirmed each main
+result, such as an estimate and its confidence interval:
+
+```
+alpha_boot(): matched, but not in every result
+  alpha: agrees with psych::alpha()
+  confidence interval: confirmed only by the AI's own calculation or simulation
+```
+
+packsmith asks the AI to compare every main result with an existing function, or to say
+which one comes closest and why it cannot be used. You see this in the plan, before you say
+yes. The AI itself names the main results and says which check covers them, so look whether
+one is missing.
+
 Every check that could be written must pass for `matched` or `recovered`. If one could
 not be written, the label says `(not all of it could be checked)`. The checks are
 written from the plan by a separate AI conversation that never sees the code. If
@@ -78,7 +92,7 @@ it: it is reworked with clearer data, or does not count for or against the code.
 Rasch model, packsmith also brings its own
 [test cases with known answers](https://github.com/okanbulut/packsmith/tree/main/data-raw/cases).
 A package that gets one of them wrong is `failed`, and the label says how many were
-right. Corrections are shown
+right, and for which result. Corrections are shown
 before and after, and noted beside the label, as in `matched (a check was
 corrected)`. The author of the code can never change a check, and the code may
 not call the function it is compared with. A repair that breaks a known answer is undone. (The first design had no

@@ -297,5 +297,18 @@ The design and what changed while building are in `specs/2026-12-29-mcp-design.m
 - an app that is killed leaves the build waiting for up to an hour, or until its folder is gone
 - the first real build in Claude Code worked: alpha with a bootstrap interval, `matched`, right on all 4 known answers, 6 minutes. Claude Code showed the plan and the report word for word, waited for the yes to the plan and to keeping the package, and by its own account gave the checks to the helper with only the number of the build. It tried its code out in R before handing it in, which an AI behind an API key cannot do
 - the first real build in Codex worked too: the same request, `matched`, right on all 4 known answers, 2.1 minutes. It waited for the yes to the plan and to keeping the package, and the report said that the author of the checks may have seen the code
-- the two plans checked the interval differently, under the same label. Claude Code planned to compare its limits with `ltm::cronbach.alpha()`, and planned a test of the coverage. Codex planned only its own second calculation with the same random draws. `label_evidence()` gives `matched` as soon as one planned check compares with an existing function and all planned checks pass, so in Codex `matched` rests on `psych::alpha()` for alpha alone. Not changed yet
+- the two plans checked the interval differently, under the same label. Claude Code planned to compare its limits with `ltm::cronbach.alpha()`, and planned a test of the coverage. Codex planned only its own second calculation with the same random draws. This led to the next section
 - not tested: a request to install packages or run risky code with a real AI, and a check that has to be reworked
+
+### Evidence for each main result (29 December 2026)
+
+`matched` said only that one planned check compares with an existing function. In the first Codex build that check covered alpha, but not the interval. The AI had seen `ltm::cronbach.alpha(..., CI = FALSE, ...)`, and nothing asked it to use it.
+
+- a plan names the main results of each function, and which of them each check confirms. The report, the plan and `my_packages()` say what confirms each one. The four labels stay as they were, so the numbers on the Tests page still hold
+- a result that is compared with nothing is sent back to the AI, with up to four functions that a search for the result and the title of the package finds. A reason is accepted only if it names an existing function, unless the search finds none
+- this never stops a build. After three tries the plan is used as it is, and the person sees which result has no comparison
+- the author of the checks can say that a function does not give one of the results. That result then counts as confirmed by the AI's own work
+- the remark about known answers says what they are about, as in "for alpha"
+- not certain: the AI decides what the main results are, and says itself what a check compares. packsmith does not verify either. The test with results that are 10% off still names places where no check notices
+- tested without an AI: the recorded answers of the alpha build, first with a plan like the one from Codex. packsmith objected and named `ltm::cronbach.alpha()` first. With that comparison added, the build ended as `matched` for all three results
+- not tested: how often a real AI now finds the right function, and whether plans take longer

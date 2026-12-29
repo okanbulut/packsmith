@@ -38,6 +38,12 @@ Every function gets one label for the evidence behind its numbers:
 not rely on the function until you have looked at both.
 }
 
+The report also says what confirmed each main result of a function, such as an
+estimate and its confidence interval: an existing function, or only the AI's own
+calculation or simulation. packsmith asks the AI to compare every main result with an
+existing function, or to say in the plan which one comes closest and why it cannot be
+used.
+
 Every check in the plan must pass for \code{matched} or \code{recovered}. The checks are
 written by a separate AI conversation that never sees the code. If one
 disagrees with the code, it is reworked once without showing what the code

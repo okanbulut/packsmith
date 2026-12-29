@@ -204,3 +204,21 @@ test_that("dropping a changed draft leaves the kept version alone", {
   expect_equal(my_packages()$status, "kept")
   expect_equal(version(file.path(toy$lib, "toypkg")), "0.0.1")
 })
+
+test_that("a package from before main results were named can still be changed", {
+  local_home()
+  quietly(make_package("Average scores", fake_chat(built()), ask = FALSE))
+  path <- find_made("toypkg")
+  plan <- jsonlite::fromJSON(read_marker(path)$plan, simplifyVector = FALSE)
+  plan$functions[[1]]$results <- plan$checks[[1]]$results <- NULL
+  write_marker(path, plan = as.character(jsonlite::toJSON(plan, auto_unbox = TRUE)), confirmed = NULL)
+  expect_equal(my_packages()$evidence, "average: matched")
+
+  chat <- fake_chat(adding_spread())
+  said <- capture_messages(capture.output(change_package("toypkg", "Add the spread", chat, ask = FALSE)))
+  said <- gsub("\\s+", " ", paste(said, collapse = " "))
+  expect_length(chat$log$replies, 0)
+  expect_match(said, "average(): matched, agrees with an independent existing function", fixed = TRUE)
+  expect_match(said, "spread(): matched, agrees with stats::sd()", fixed = TRUE)
+  expect_equal(my_packages()$evidence, "average: matched, spread: matched")
+})

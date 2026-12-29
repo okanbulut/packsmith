@@ -263,21 +263,27 @@ write_known <- function(plan, chat, path) {
   invisible(plan)
 }
 
-# "right on 3 test cases with known answers", for each function that has any.
-known_remarks <- function(results) {
+# "right on 3 test cases with known answers for alpha", for each function that has any.
+# What they are about is read from the files in `path`.
+known_remarks <- function(results, path = NULL) {
   mine <- results$results[is_known(results$results$which) & !results$results$blind, ]
   count <- function(n) if (n == 1) "a test case with a known answer" else paste(n, "test cases with known answers")
   vapply(split(mine, mine$fun), function(x) {
     slow <- x$failed == 0 & x$skipped > 0
     all <- sum(!slow)
     right <- sum(x$failed[!slow] == 0)
+    files <- if (!is.null(path)) {
+      file.path(path, "tests", "testthat", paste0("test-", x$which[!slow], ".R", recycle0 = TRUE))
+    }
+    about <- unique(unlist(lapply(files, known_returns)))
     paste(c(
-      if (all > 0) {
+      if (all > 0) paste0(
         if (right == all && all == 2) "right on both test cases with known answers"
         else if (right == all) paste0("right on ", if (all > 1) "all ", count(all))
         else if (all == 1) paste("failed", count(all))
-        else paste("right on only", right, "of", count(all))
-      },
+        else paste("right on only", right, "of", count(all)),
+        if (length(about)) paste(" for", name_places(gsub("_", " ", about)))
+      ),
       if (any(slow)) paste(count(sum(slow)), "took too long")
     ), collapse = "; ")
   }, "")

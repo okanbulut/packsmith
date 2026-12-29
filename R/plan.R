@@ -26,6 +26,13 @@ plan_type <- function() {
         description = text("What it is, its type, and its default if it has one.")
       )),
       returns = text("Exactly what is returned: type, columns or elements, and names."),
+      results = ellmer::type_array(ellmer::type_object(
+        name = text("A main result in a few words, such as confidence interval."),
+        not_compared = text(
+          "Only if no match check confirms it: which existing function comes closest, as package::function, and why it cannot confirm this result.",
+          required = FALSE
+        )
+      )),
       missing = text("What happens to missing responses."),
       uses = ellmer::type_array(text("package::function"))
     )),
@@ -34,6 +41,7 @@ plan_type <- function() {
       kind = ellmer::type_enum(c("match", "recover", "none")),
       against = text("For match: the package::function to compare with.",
                      required = FALSE),
+      results = ellmer::type_array(text("Name of a main result that this check confirms.")),
       description = text("What is compared, and how close it should be.")
     )),
     left_out = ellmer::type_array(ellmer::type_object(
@@ -209,9 +217,100 @@ plan_problems <- function(plan, con, named = character()) {
   problems
 }
 
+# ---- Main results ------------------------------------------------------------
+
+# A function may have several main results, such as an estimate and its interval, and
+# each needs evidence of its own. Plans of earlier versions of packsmith name none.
+result_names <- function(f) vapply(f$results, function(r) trimws(r$name %||% ""), "")
+
+mentions <- function(names, result) tolower(trimws(result)) %in% tolower(trimws(unlist(names)))
+
+# The numbers of the planned checks that are about one result of a function.
+checks_about <- function(plan, fun, result) {
+  which(vapply(plan$checks, function(check) {
+    check$fun == fun && mentions(check$results, result)
+  }, NA))
+}
+
+# Whether a check compares this result with an existing function. The author of its code
+# may have found that the function does not give all of them: those are in `own`.
+compares <- function(check, result) check$kind == "match" && !mentions(check$own, result)
+
+is_compared <- function(plan, fun, result) {
+  any(vapply(plan$checks[checks_about(plan, fun, result)], compares, NA, result))
+}
+
+# Independent functions that may give a result which the plan compares with nothing.
+comes_close <- function(plan, f, result, con, most = 4) {
+  ids <- kb_search(paste(result, plan$title), n = 15, con = con)$id
+  against <- unlist(lapply(plan$checks, function(check) if (check$fun == f$name) check$against))
+  ids <- setdiff(ids[!split_ids(ids)$package %in% split_ids(planned_uses(plan))$package], against)
+  ids <- ids[function_exists(ids, con)]
+  free <- vapply(ids, function(id) {
+    all(lengths(lapply(unlist(f$uses), rests_on, id, con = con)) == 0)
+  }, NA)
+  utils::head(ids[free], most)
+}
+
+ids_in <- function(text) {
+  found <- regmatches(text, gregexpr("[A-Za-z][A-Za-z0-9.]*::[A-Za-z0-9._]+", text))[[1]]
+  sub("\\.+$", "", found)
+}
+
+# Main results without evidence of their own, in words the AI can act on. Unlike those of
+# plan_problems(), these do not stop a build: the person sees them in the plan.
+result_problems <- function(plan, con) {
+  problems <- character()
+  add <- function(...) problems <<- c(problems, sprintf(...))
+  shown <- character()
+  for (f in plan$functions) {
+    if (!is.null(plan$touched) && !f$name %in% plan$touched) next
+    results <- result_names(f)
+    if (length(results) == 0 || !all(nzchar(results))) {
+      add("%s() does not say what its main results are. List them in `results`.", f$name)
+      next
+    }
+    named <- unlist(lapply(plan$checks, function(check) if (check$fun == f$name) check$results))
+    for (name in unique(named[!tolower(trimws(named)) %in% tolower(results)])) {
+      add("A check confirms '%s', which is not among the results of %s().", name, f$name)
+    }
+    for (i in seq_along(results)) {
+      what <- sprintf("the %s of %s()", results[i], f$name)
+      if (length(checks_about(plan, f$name, results[i])) == 0) add("No check confirms %s.", what)
+      if (is_compared(plan, f$name, results[i])) next
+      reason <- f$results[[i]]$not_compared
+      close <- comes_close(plan, f, results[i], con)
+      if (!is.null(reason) && (length(close) == 0 || any(function_exists(ids_in(reason), con)))) next
+      if (length(close) == 0) {
+        add("No check compares %s with an existing function. Add a match check, or say in `not_compared` why no function can confirm it.", what)
+        next
+      }
+      add("No check compares %s with an existing function. Look at what these return, and with which arguments: %s. If one of them gives this result, add a match check against it. If not, say in `not_compared` which of them comes closest, as package::function, and why it cannot confirm this result.",
+          what, toString(close))
+      shown <- union(shown, close)
+    }
+  }
+  c(problems, if (length(shown)) paste0("About these functions:\n", describe_functions(shown, con)))
+}
+
+# Ask for a plan until nothing is wrong with it. If only main results without a
+# comparison are left, the last such plan is used all the same.
+ask_for_plan <- function(chat, ask, type, read, problems_in, con, failure, hint) {
+  usable <- NULL
+  ask_until_usable(
+    chat, ask, type, read,
+    problems_in = function(plan) {
+      problems <- problems_in(plan)
+      if (length(problems) == 0) usable <<- plan
+      c(problems, result_problems(plan, con))
+    },
+    failure, hint, partly = function() usable
+  )
+}
+
 # AI replies may use "" or NULL for "nothing here".
 tidy_plan <- function(plan, named = character()) {
-  empty <- function(x) is.null(x) || !nzchar(trimws(x)) || tolower(x) %in% c("none", "null")
+  empty <- function(x) length(x) == 0 || !nzchar(trimws(x)) || tolower(x) %in% c("none", "null")
   if (empty(plan$existing)) plan["existing"] <- list(NULL)
   plan$existing <- if (!is.null(plan$existing)) sub("\\(.*", "", plan$existing)
   plan$checks <- lapply(plan$checks, function(check) {
@@ -220,6 +319,12 @@ tidy_plan <- function(plan, named = character()) {
   })
   plan$functions <- lapply(plan$functions, function(f) {
     f$uses <- as.list(unique(sub("\\(.*", "", unlist(f$uses))))
+    f$results <- lapply(f$results, function(r) if (is.list(r)) r else list(name = as.character(r)))
+    f$results <- Filter(function(r) !empty(r$name), f$results)
+    f$results <- lapply(f$results, function(r) {
+      if (empty(r$not_compared) || is_compared(plan, f$name, r$name)) r$not_compared <- NULL
+      r
+    })
     f
   })
   used <- split_ids(c(planned_uses(plan), planned_comparisons(plan)))$package
@@ -265,7 +370,7 @@ plan_package <- function(description, chat = NULL, con = NULL) {
   if (!is.null(found$question)) {
     return(new_plan(list(question = found$question, functions = list()), description))
   }
-  plan <- ask_until_usable(
+  plan <- ask_for_plan(
     chat,
     with_definitions(prompt(
       "plan.md", rules = prompt("rules.md"), candidates = found$candidates,
@@ -273,7 +378,7 @@ plan_package <- function(description, chat = NULL, con = NULL) {
     ), found$methods, follow = TRUE),
     plan_type(),
     read = function(plan) tidy_plan(plan, found$named),
-    problems_in = function(plan) plan_problems(plan, con, found$named),
+    problems_in = function(plan) plan_problems(plan, con, found$named), con,
     failure = "The AI could not produce a usable plan.",
     hint = c(i = "Try again, or describe the package in more detail.")
   )
@@ -409,7 +514,18 @@ print.packsmith_plan <- function(x, ...) {
       recover = "known answers. ",
       none = "nothing can confirm this one. "
     )
-    say(check$fun, "(): ", how, check$description)
+    f <- Filter(function(f) f$name == check$fun, x$functions)
+    about <- if (length(f) && length(f[[1]]$results) > 1) paste0(", ", in_words(unlist(check$results)))
+    say(check$fun, "()", about, ": ", how, check$description)
   }
+  alone <- unlist(lapply(x$functions, function(f) lapply(f$results, function(r) {
+    if (is_compared(x, f$name, r$name)) return(NULL)
+    paste0(
+      f$name, "()", if (length(f$results) > 1) paste0(", ", r$name), ": ",
+      r$not_compared %||% "the plan gives no reason"
+    )
+  })))
+  if (length(alone)) cat("Not compared with an existing function:\n")
+  for (one in alone) say(one)
   invisible(x)
 }
