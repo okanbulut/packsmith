@@ -7,7 +7,9 @@ methods <- read.csv("../../inst/extdata/methods.csv")
 label <- gsub("_", " ", methods$name)
 fix <- c("rasch" = "Rasch", "bayesian" = "Bayesian", "mokken" = "Mokken",
          "mantel haenszel" = "Mantel-Haenszel", "irt" = "IRT", "dif" = "DIF",
-         "gdina" = "G-DINA", "dina" = "DINA", "sibtest" = "SIBTEST")
+         "gdina" = "G-DINA", "dina" = "DINA", "sibtest" = "SIBTEST",
+         "bradley terry" = "Bradley-Terry", "sem" = "SEM", "cronbach" = "Cronbach",
+         "lord raju" = "Lord-Raju")
 for (word in names(fix)) {
   label <- gsub(paste0("\\b", word, "\\b"), fix[[word]], label)
 }
@@ -35,3 +37,41 @@ for (area in unique(methods$area)) {
   cat("\n</div>\n")
 }
 ```
+
+## How the methods relate
+
+```{r, include = FALSE}
+relations <- read.csv("../../inst/extdata/relations.csv")
+own <- "^(Rasch|Bayesian|Mokken|Mantel|Cronbach|Bradley|Thurstone|Wright|Lord|[A-Z][A-Z-])"
+first <- function(x, change) paste0(change(substr(x, 1, 1)), substring(x, 2))
+name <- setNames(ifelse(grepl(own, label), label, first(label, tolower)), methods$name)
+pairs <- function(type, condition = FALSE) {
+  r <- relations[relations$relation == type, ]
+  text <- paste0("- ", first(name[r$method], toupper), " and ", name[r$other])
+  cat(if (condition) paste0(text, ", if ", r$note) else text, sep = "\n")
+}
+```
+
+packsmith knows `r nrow(relations)` links between these methods. When it plans a package, it
+uses them to look for a way to check the numbers, even if no other package does the same.
+
+### The same numbers in a special case
+
+```{r, echo = FALSE, results = "asis"}
+pairs("same_if", condition = TRUE)
+```
+
+### Nearly the same numbers in a special case
+
+```{r, echo = FALSE, results = "asis"}
+pairs("close_if", condition = TRUE)
+```
+
+### The same question, answered with different numbers
+
+```{r, echo = FALSE, results = "asis"}
+pairs("alternative")
+```
+
+The other links say which method is a kind of another, or a step in it. All of them are in
+[one table](https://github.com/okanbulut/packsmith/blob/main/inst/extdata/relations.csv).

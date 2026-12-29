@@ -41,6 +41,11 @@
     calls it. It must also be able to start
     from the data, so do not name one that needs a fitted model or another result as
     its input, unless its own package can supply that.
+    If no independent function calculates the same, look at how the methods relate to
+    others, if that is listed above: another method may give the same numbers in a
+    special case. Compare in that case, and say in `description` which data or settings
+    bring it about. Add a check of the full method as well. Where methods only answer the
+    same question in another way, their numbers differ: never plan to find them equal.
   - `recover`: simulate data with known true values and confirm that the
     function finds them, or use a small case whose answer can be worked out by
     hand.

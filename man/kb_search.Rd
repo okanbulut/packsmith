@@ -20,7 +20,8 @@ psychometric packages and the packages you kept.}
 A data frame with the best matches first: \code{id} (package and help
 topic), \code{title}, the psychometric \code{methods} it is linked to, the package's
 \code{license}, how many other CRAN packages call it (\code{used_by}), a \code{url} for the help
-page, and a relevance \code{score}.
+page, and a relevance \code{score}. Printing it also names other methods that answer the
+same question.
 }
 \description{
 Finds functions by plain-language description. Works offline and needs no AI

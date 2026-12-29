@@ -13,6 +13,7 @@ kb_fill <- function(con, packages, functions, methods = read_methods()) {
   if (is.null(packages$source)) packages$source <- "cran"
   kb_add(con, "packages", packages)
   kb_add(con, "methods", methods)
+  kb_add_relations(con)
   kb_add(con, "edges", rbind(
     kb_link(
       rep(packages$name, lengths(depends)), "depends", as.character(unlist(depends)),

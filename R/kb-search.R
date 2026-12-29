@@ -81,7 +81,8 @@ no_matches <- function() {
 #' @return A data frame with the best matches first: `id` (package and help
 #'   topic), `title`, the psychometric `methods` it is linked to, the package's
 #'   `license`, how many other CRAN packages call it (`used_by`), a `url` for the help
-#'   page, and a relevance `score`.
+#'   page, and a relevance `score`. Printing it also names other methods that answer the
+#'   same question.
 #' @export
 #' @examples
 #' \dontrun{
@@ -151,7 +152,24 @@ kb_search <- function(query, n = 10, package = NULL, con = NULL) {
   found <- found[order(-found$score, found$id), ]
   found$score <- round(found$score, 3)
   rownames(found) <- NULL
-  utils::head(found[names(no_matches())], n)
+  # Other methods that answer the same question, for the reader to look at too.
+  also <- kb_relations(methods, con, "alternative")
+  structure(
+    utils::head(found[names(no_matches())], n),
+    also = setdiff(c(also$from_id, also$to_id), methods),
+    class = c("packsmith_matches", "data.frame")
+  )
+}
+
+#' @export
+print.packsmith_matches <- function(x, ...) {
+  NextMethod()
+  also <- attr(x, "also")
+  if (length(also)) {
+    cat("See also: ", paste(gsub("_", " ", also), collapse = ", "),
+        " (the same question, answered in another way)\n", sep = "")
+  }
+  invisible(x)
 }
 
 split_ids <- function(ids) {
@@ -195,15 +213,20 @@ kb_alternatives <- function(id, con, n = 10) {
   )$id
 }
 
-# Do these two functions belong to the same method, and does one call the other, also
-# through others? Then they agree with each other whether they are right or wrong.
+# Do these two functions belong to the same method, or to methods that give the same
+# numbers, and does one call the other, also through others? Then they agree with each
+# other whether they are right or wrong.
 # Returns the caller first, or nothing if they are independent.
 rests_on <- function(one, other, con) {
   topics <- c(kb_topics(one, con)[1], kb_topics(other, con)[1])
   if (anyNA(topics)) return(character())
   shared <- DBI::dbGetQuery(con, "
-    SELECT COUNT(*) AS n FROM edges a JOIN edges b ON b.to_id = a.to_id AND b.type = 'implements'
-    WHERE a.type = 'implements' AND a.from_id = ? AND b.from_id = ?", as.list(topics))$n
+    SELECT COUNT(*) AS n FROM edges a JOIN edges b ON b.type = 'implements'
+    WHERE a.type = 'implements' AND a.from_id = ? AND b.from_id = ?
+      AND (a.to_id = b.to_id OR EXISTS (
+        SELECT 1 FROM edges r WHERE r.type IN ('kind_of', 'same_if', 'close_if')
+          AND ((r.from_id = a.to_id AND r.to_id = b.to_id) OR
+               (r.from_id = b.to_id AND r.to_id = a.to_id))))", as.list(topics))$n
   if (shared == 0) return(character())
   reaches <- function(from, to) {
     DBI::dbGetQuery(con, "

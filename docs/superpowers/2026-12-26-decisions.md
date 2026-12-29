@@ -265,3 +265,16 @@ Then the rule "a right method must pass in nearly every sample" went into `rules
 - of 76 functions used in the stored builds, 50 instead of 52 are in the top 40 for the request (41 instead of 42 in the top 12). `lme4::VarCorr` and `lavaan::model.syntax` fall out: helpers that share few words with the request
 - still wrong: "average variance extracted and discriminant validity" (finds discriminant analysis, the same word) and "content validity ratio" (finds cross-validation)
 - a knowledge base from before is corrected when it is opened (16 seconds, once), without the internet. Versions of R and programs come only with a new `kb_build()`
+
+### Relations between methods (29 December 2026)
+
+A draft of 73 statements was reviewed by the author of packsmith, who is a psychometrician. Decided: principal components and factor analysis stay apart, IRT linking is a kind of equating (and a step in vertical scaling), alpha, omega, agreement between raters and the intraclass correlation go under a new entry "reliability", PLS is an alternative to structural equation models, bifactor models are linked to confirmatory factor analysis only, a search for DIF also names measurement invariance and the other way round.
+
+- 135 links in `inst/extdata/relations.csv`: 57 kinds, 45 steps or tools, 17 with the same numbers in a special case, 5 with nearly the same, 11 alternatives. Of the 22 with (nearly) the same numbers, 21 were confirmed by calculation and the testlet model by its formula
+- whoever plans a package now sees which methods agree in which special case, with functions to compare with, and which only answer the same question. In the words of the 50 test requests this happens for 27. Kinds and steps are stored but not shown: the AI knows them
+- functions to compare with are those that fit the name of a method best, one of each package. The most called ones were a poor choice: `psych::smc` for alpha, `GDINA::extract` for the G-DINA model
+- a comparison is also refused as circular if the two functions belong to related methods and one calls the other. In the stored plans this refuses none of 65 comparisons
+- "reliability" matches 424 help topics. The search scores do not change
+- the relations are not used to rank a search: in a trial with the draft they answered one more of 58 questions
+- not tested yet: whether plans get better checks with a real AI
+- an older knowledge base gets the relations and all new names when it is opened (6 seconds, once, from the version of 28 December)

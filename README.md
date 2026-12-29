@@ -111,8 +111,9 @@ How often the labels are right:
 | CRAN packages indexed | 26,206 |
 | Psychometric packages read in full | 587 |
 | Help topics | 20,058 (15,100 document functions) |
-| Psychometric methods | 119 in 17 areas |
-| Links between functions and methods | about 7,200 |
+| Psychometric methods | 120 in 17 areas |
+| Links between methods | 135 |
+| Links between functions and methods | about 7,600 |
 | Links between packages | 119,852 needed to run, 7,413 needed to compile |
 | Links between functions | 8,147 from a package to a function it calls, 6,081 from one function to another |
 | File size | 120 MB |
@@ -130,8 +131,15 @@ psychometric ones and all that need one of them. packsmith uses the links in thr
 - A function is not checked against one that calls it for the same method, because the
   two would agree even if both were wrong.
 
-Two lists are meant to be reviewed by a psychometrician:
+The links between methods say, for example, that equating is a family of methods, or that
+the intraclass correlation gives the same numbers as coefficient alpha if the items take the
+place of the raters. When packsmith plans a package, such a special case can be a check that
+no other package offers. The [list of methods](https://www.okanbulut.com/packsmith/articles/methods.html)
+shows them.
+
+Three lists are for a psychometrician to review:
 
 - `data-raw/review.csv`: packages outside CRAN's official Psychometrics list, and
   whether each was included. Exclusions are in `inst/extdata/exclude.csv`.
 - `inst/extdata/methods.csv`: the methods, their areas and their synonyms.
+- `inst/extdata/relations.csv`: how the methods relate. Reviewed on 2026-12-29.

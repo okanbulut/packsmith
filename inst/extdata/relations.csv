@@ -1,0 +1,136 @@
+method,relation,other,note
+rasch_model,kind_of,item_response_theory,
+two_parameter_logistic,kind_of,item_response_theory,
+three_parameter_logistic,kind_of,item_response_theory,
+graded_response_model,kind_of,item_response_theory,
+partial_credit_model,kind_of,item_response_theory,
+nominal_response_model,kind_of,item_response_theory,
+multidimensional_irt,kind_of,item_response_theory,
+nonparametric_irt,kind_of,item_response_theory,
+testlet_model,kind_of,item_response_theory,
+explanatory_irt,kind_of,item_response_theory,
+unfolding_model,kind_of,item_response_theory,
+mixture_irt,kind_of,item_response_theory,
+bayesian_irt,kind_of,item_response_theory,
+rating_scale_model,kind_of,partial_credit_model,All items share the same distances between their steps.
+many_facet_rasch,kind_of,rasch_model,It adds facets such as raters.
+mokken_scaling,kind_of,nonparametric_irt,
+forced_choice_irt,kind_of,multidimensional_irt,
+item_fit,part_of,item_response_theory,
+person_fit,part_of,item_response_theory,
+ability_estimation,part_of,item_response_theory,
+item_information,part_of,item_response_theory,
+item_characteristic_curve,part_of,item_response_theory,
+local_dependence,part_of,item_response_theory,
+irt_reliability,part_of,item_response_theory,
+wright_map,part_of,rasch_model,
+two_parameter_logistic,same_if,rasch_model,all slopes are equal
+three_parameter_logistic,same_if,two_parameter_logistic,guessing is zero
+graded_response_model,same_if,two_parameter_logistic,items have two categories
+partial_credit_model,same_if,rasch_model,items have two categories
+nominal_response_model,same_if,partial_credit_model,"the categories are scored 0, 1, 2 and so on: it is then the generalized partial credit model"
+explanatory_irt,same_if,rasch_model,the items themselves are the only predictors
+testlet_model,same_if,bifactor_model,the specific slopes within a testlet are proportional to the general ones
+bifactor_model,kind_of,confirmatory_factor_analysis,
+bayesian_factor_analysis,kind_of,exploratory_factor_analysis,
+number_of_factors,part_of,exploratory_factor_analysis,
+factor_rotation,part_of,exploratory_factor_analysis,
+sampling_adequacy,part_of,exploratory_factor_analysis,
+factor_congruence,part_of,exploratory_factor_analysis,
+factor_scores,part_of,exploratory_factor_analysis,Polychoric correlations for ordered categories.
+factor_scores,part_of,confirmatory_factor_analysis,Polychoric correlations for ordered categories.
+polychoric_correlation,part_of,exploratory_factor_analysis,Polychoric correlations for ordered categories.
+polychoric_correlation,part_of,confirmatory_factor_analysis,Polychoric correlations for ordered categories.
+exploratory_graph_analysis,alternative,number_of_factors,Both answer how many dimensions there are.
+confirmatory_factor_analysis,close_if,graded_response_model,the answers are treated as ordered categories and there is one factor
+multiple_correspondence_analysis,kind_of,correspondence_analysis,
+multiple_correspondence_analysis,kind_of,optimal_scaling,
+optimal_scaling,alternative,principal_component_analysis,The version for categories.
+multidimensional_unfolding,kind_of,multidimensional_scaling,
+individual_differences_scaling,kind_of,multidimensional_scaling,
+confirmatory_factor_analysis,kind_of,structural_equation_model,
+path_analysis,kind_of,structural_equation_model,
+latent_growth_model,kind_of,structural_equation_model,
+bayesian_sem,kind_of,structural_equation_model,
+mediation_analysis,kind_of,path_analysis,
+sem_fit_indices,part_of,structural_equation_model,
+modification_indices,part_of,structural_equation_model,
+measurement_invariance,part_of,confirmatory_factor_analysis,
+partial_least_squares_sem,alternative,structural_equation_model,PLS builds composites instead of latent variables.
+attenuation_correction,same_if,structural_equation_model,each latent variable has one indicator with a known reliability: compare with the correlation of the latent variables
+item_difficulty,part_of,classical_item_analysis,
+item_discrimination,part_of,classical_item_analysis,
+distractor_analysis,part_of,classical_item_analysis,
+classification_accuracy,part_of,standard_setting,How reliably people fall on the same side of a cut score.
+test_scoring,part_of,norming,
+test_scoring,alternative,ability_estimation,Sum scores or model-based scores.
+cronbach_alpha,kind_of,reliability,"Reliability would be a new method in the list, as the common roof."
+coefficient_omega,kind_of,reliability,"Reliability would be a new method in the list, as the common roof."
+split_half_reliability,kind_of,reliability,"Reliability would be a new method in the list, as the common roof."
+test_retest_reliability,kind_of,reliability,"Reliability would be a new method in the list, as the common roof."
+irt_reliability,kind_of,reliability,"Reliability would be a new method in the list, as the common roof."
+generalizability_theory,kind_of,reliability,"Reliability would be a new method in the list, as the common roof."
+intraclass_correlation,kind_of,reliability,"Reliability would be a new method in the list, as the common roof."
+interrater_agreement,kind_of,reliability,"Reliability would be a new method in the list, as the common roof."
+bayesian_reliability,kind_of,reliability,"Reliability would be a new method in the list, as the common roof."
+cronbach_alpha,alternative,coefficient_omega,Internal consistency.
+cronbach_alpha,alternative,split_half_reliability,Internal consistency.
+coefficient_omega,same_if,cronbach_alpha,all unstandardized loadings are equal and errors do not correlate
+split_half_reliability,same_if,cronbach_alpha,"it is averaged over all splits into equal halves, with the Flanagan-Rulon formula"
+generalizability_theory,same_if,cronbach_alpha,the items are the only facet: compare the relative G coefficient with alpha
+intraclass_correlation,same_if,cronbach_alpha,"the items take the place of raters: compare ICC(3,k) with alpha"
+generalizability_theory,same_if,intraclass_correlation,"raters are the only facet: for one rater, the relative coefficient is ICC(3,1) and the absolute one ICC(2,1)"
+interrater_agreement,close_if,intraclass_correlation,"kappa has quadratic weights: compare with ICC(2,1), in a large sample"
+reliability,part_of,standard_error_of_measurement,Both need a reliability first.
+reliability,part_of,attenuation_correction,Both need a reliability first.
+many_facet_rasch,alternative,generalizability_theory,Both separate the influence of raters.
+mantel_haenszel_dif,kind_of,differential_item_functioning,"They answer the same question, but their numbers differ."
+logistic_regression_dif,kind_of,differential_item_functioning,"They answer the same question, but their numbers differ."
+sibtest,kind_of,differential_item_functioning,"They answer the same question, but their numbers differ."
+lord_raju_dif,kind_of,differential_item_functioning,"They answer the same question, but their numbers differ."
+standardization_dif,kind_of,differential_item_functioning,"They answer the same question, but their numbers differ."
+dif_purification,part_of,differential_item_functioning,
+differential_item_functioning,part_of,differential_test_functioning,
+measurement_invariance,alternative,differential_item_functioning,"Unequal intercepts match uniform DIF, unequal loadings non-uniform DIF."
+mantel_haenszel_dif,close_if,rasch_model,the Rasch model holds: compare the log odds ratio with the difference in item difficulty between the groups
+linear_equating,kind_of,test_equating,
+equipercentile_equating,kind_of,test_equating,
+kernel_equating,kind_of,test_equating,
+irt_linking,kind_of,test_equating,
+irt_linking,part_of,vertical_scaling,It puts the item parameters on one scale.
+kernel_equating,same_if,linear_equating,the bandwidth is very large
+kernel_equating,close_if,equipercentile_equating,the bandwidth is small
+linear_equating,close_if,equipercentile_equating,the two score distributions have the same shape
+multistage_testing,kind_of,computerized_adaptive_testing,It adapts in blocks of items instead of single items.
+item_selection_rule,part_of,computerized_adaptive_testing,
+item_exposure,part_of,computerized_adaptive_testing,
+ability_estimation,part_of,computerized_adaptive_testing,
+item_information,part_of,item_selection_rule,
+item_information,part_of,test_assembly,
+test_assembly,part_of,multistage_testing,
+gdina_model,kind_of,cognitive_diagnosis_model,
+dina_model,kind_of,gdina_model,
+q_matrix,part_of,cognitive_diagnosis_model,
+attribute_mastery,part_of,cognitive_diagnosis_model,
+gdina_model,same_if,dina_model,only mastering all required attributes raises the chance of a right answer
+knowledge_structure,part_of,knowledge_space_theory,
+item_tree_analysis,part_of,knowledge_space_theory,
+knowledge_structure,same_if,dina_model,the knowledge states are the ideal answer patterns (basic local independence model)
+latent_transition_analysis,kind_of,latent_class_analysis,Profiles are classes for continuous answers.
+latent_profile_analysis,kind_of,latent_class_analysis,Profiles are classes for continuous answers.
+mixture_irt,kind_of,latent_class_analysis,Profiles are classes for continuous answers.
+class_enumeration,part_of,latent_class_analysis,
+class_enumeration,part_of,latent_profile_analysis,
+bradley_terry,kind_of,paired_comparison,
+thurstone_scaling,kind_of,paired_comparison,
+ranking_model,same_if,bradley_terry,each ranking has two objects (Plackett-Luce model)
+network_centrality,part_of,network_estimation,
+network_stability,part_of,network_estimation,
+network_comparison,part_of,network_estimation,
+network_estimation,part_of,exploratory_graph_analysis,
+long_string_index,kind_of,careless_responding,
+multivariate_outlier_index,kind_of,careless_responding,
+response_consistency_index,kind_of,careless_responding,
+rapid_guessing,alternative,careless_responding,"Too fast in a test, or careless in a survey."
+person_fit,alternative,careless_responding,Unusual answer patterns can have several causes.
+person_fit,alternative,answer_copying,Unusual answer patterns can have several causes.

@@ -57,6 +57,10 @@ test_that("a knowledge base from an earlier version is brought up to date when i
   expect_match(said, "kb_build", all = FALSE)
   links <- DBI::dbGetQuery(con, "SELECT to_id FROM edges WHERE type = 'implements'")$to_id
   expect_equal(links, "cronbach_alpha")
+  expect_equal(
+    DBI::dbGetQuery(con, "SELECT COUNT(*) AS n FROM edges WHERE type = 'same_if'")$n,
+    sum(read_relations()$relation == "same_if")
+  )
   expect_equal(DBI::dbGetQuery(con, "SELECT from_id FROM edges WHERE type = 'uses'")$from_id, caller)
   expect_true(all(c("needs_r", "system") %in% DBI::dbListFields(con, "packages")))
   DBI::dbDisconnect(con)

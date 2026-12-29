@@ -27,7 +27,8 @@ kb_schema <- c(
 #   links       package -> package it needs to be compiled
 #   uses        package -> function of another package that its code calls
 #   calls       function -> function of another package that it calls, also indirectly
-kb_format <- "2"
+# Links between methods are explained in R/relations.R.
+kb_format <- "3"
 
 kb_create <- function(path) {
   dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
@@ -49,13 +50,13 @@ kb_open <- function(path = kb_path()) {
   # Wait for another R session that is writing, rather than stop.
   RSQLite::sqliteSetBusyHandler(con, 10000L)
   format <- DBI::dbGetQuery(con, "SELECT value FROM meta WHERE key = 'format'")$value
-  if (!identical(format, kb_format)) kb_upgrade(con)
+  if (!identical(format, kb_format)) kb_upgrade(con, format)
   con
 }
 
 # Correct a knowledge base that an earlier version of packsmith made, with what is known
 # without the internet. The format is noted last, so a stop in between does no harm.
-kb_upgrade <- function(con) {
+kb_upgrade <- function(con, format) {
   cli::cli_inform(c(">" = "Updating the knowledge base for this version of packsmith, once.
                           This takes less than a minute"))
   for (field in setdiff(c("needs_r", "system"), DBI::dbListFields(con, "packages"))) {
@@ -66,9 +67,11 @@ kb_upgrade <- function(con) {
   DBI::dbExecute(con, "DELETE FROM methods")
   DBI::dbExecute(con, "DELETE FROM edges WHERE type = 'implements'")
   kb_add(con, "methods", methods)
+  kb_add_relations(con)
   if (nrow(functions)) kb_add(con, "edges", tag_methods(functions, methods))
   kb_add_uses(con)
   kb_add(con, "meta", data.frame(key = "format", value = kb_format))
+  if (identical(format, "2")) return(invisible(con))
   cli::cli_inform(c(i = "Run {.run packsmith::kb_build()} when you have a few minutes. It also
                          adds which version of R and which programs packages need."))
 }

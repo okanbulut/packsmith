@@ -318,7 +318,7 @@ find_functions <- function(request, topic, chat, con, also = character()) {
 
   candidates <- c(
     vapply(intersect(shown, ready), describe_package, "", queries = queries, con = con),
-    describe_candidates(queries, con)
+    describe_candidates(queries, con), describe_relations(queries, con)
   )
   list(
     candidates = paste(candidates, collapse = "\n"), named = named,

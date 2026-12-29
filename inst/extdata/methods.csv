@@ -103,6 +103,7 @@ dina_model,Cognitive diagnosis,DINA|DINO|deterministic input
 gdina_model,Cognitive diagnosis,GDINA|G DINA|generalized dina
 q_matrix,Cognitive diagnosis,Q matrix|Q matrices|qmatrix
 attribute_mastery,Cognitive diagnosis,attribute profile|attribute mastery|skill mastery|attribute pattern
+reliability,Reliability,reliability|internal consistency
 cronbach_alpha,Reliability,cronbach|coefficient alpha|guttman's lambda|KR20|KR 20
 coefficient_omega,Reliability,coefficient omega|omega coefficient|omega reliability|mcdonald's omega|omega hierarchical|omega total|composite reliability
 split_half_reliability,Reliability,split half|spearman brown
