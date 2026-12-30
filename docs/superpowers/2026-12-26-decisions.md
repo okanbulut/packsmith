@@ -311,4 +311,5 @@ The design and what changed while building are in `specs/2026-12-29-mcp-design.m
 - the remark about known answers says what they are about, as in "for alpha"
 - not certain: the AI decides what the main results are, and says itself what a check compares. packsmith does not verify either. The test with results that are 10% off still names places where no check notices
 - tested without an AI: the recorded answers of the alpha build, first with a plan like the one from Codex. packsmith objected and named `ltm::cronbach.alpha()` first. With that comparison added, the build ended as `matched` for all three results
-- not tested: how often a real AI now finds the right function, and whether plans take longer
+- the same request in Codex again, by the author: this time the plan compared the interval as well, with the bootstrap limits of `psych::alpha()`. The report named what confirmed alpha and the interval, 1.9 minutes instead of 2.1. In a check here, `psych` (with `n.iter`), `ltm` and a calculation of our own gave the same limits within 0.003. A test like the one in that plan notices limits that are 10% off, and failed when the upper limit was 0.05 too high
+- not known: whether Codex planned this at once, or only after packsmith sent the plan back. One build does not show how often a real AI finds the right function
