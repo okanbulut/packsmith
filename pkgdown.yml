@@ -1,0 +1,14 @@
+pandoc: 3.8.3
+pkgdown: 2.2.1
+pkgdown_sha: ~
+articles:
+  articles/apps: apps.html
+  articles/checks: checks.html
+  articles/methods: methods.html
+  articles/start: start.html
+  articles/testers: testers.html
+  articles/tests: tests.html
+last_built: 2027-01-01T23:46Z
+urls:
+  reference: https://www.okanbulut.com/packsmith/reference
+  article: https://www.okanbulut.com/packsmith/articles
