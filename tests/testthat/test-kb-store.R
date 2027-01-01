@@ -38,14 +38,20 @@ test_that("a knowledge base from an earlier version is brought up to date when i
   path <- file.path(dir, "kb.sqlite")
   con <- DBI::dbConnect(RSQLite::SQLite(), path)
   for (statement in kb_schema) {
+    statement <- gsub("cited TEXT, |, cited(?=,)", "", statement, perl = TRUE)
     DBI::dbExecute(con, sub(",\\s*needs_r TEXT, system TEXT", "", statement))
   }
+  expect_false("cited" %in% c(DBI::dbListFields(con, "functions"), DBI::dbListFields(con, "search")))
   expect_false("needs_r" %in% DBI::dbListFields(con, "packages"))
   uses <- read_function_use()
   caller <- setdiff(uses$from[uses$to == "psych::alpha"], grep("::", uses$from, value = TRUE))[1]
   packages <- rbind(package_row("psych"), package_row(caller))
   packages$depends <- list("mnormt", "psych")
-  kb_fill(con, packages, function_row("psych::alpha", "Cronbach's alpha", "", "|alpha|"))
+  row <- function_row("psych::alpha", "Cronbach's alpha", "", "|alpha|")
+  kb_add(con, "functions", row)
+  kb_add(con, "search", data.frame(id = "psych::alpha", name = "alpha", title = "old", body = ""))
+  packages$depends <- NULL
+  kb_add(con, "packages", packages)
   wrong <- data.frame(
     from_id = "psych::alpha", type = "implements", to_id = "rasch_model", evidence = "rather long"
   )
@@ -63,6 +69,9 @@ test_that("a knowledge base from an earlier version is brought up to date when i
   )
   expect_equal(DBI::dbGetQuery(con, "SELECT from_id FROM edges WHERE type = 'uses'")$from_id, caller)
   expect_true(all(c("needs_r", "system") %in% DBI::dbListFields(con, "packages")))
+  # What was there is found as before, and there is room for the authors that pages cite.
+  expect_equal(kb_search("cronbach alpha", con = con)$id, "psych::alpha")
+  expect_true("cited" %in% DBI::dbListFields(con, "search"))
   DBI::dbDisconnect(con)
   # Only once.
   expect_silent(con <- kb_open(path))

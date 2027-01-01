@@ -167,3 +167,23 @@ test_that("a package that needs a newer R, itself or through another, is not on 
   DBI::dbExecute(con, "UPDATE packages SET needs_r = '3.0' WHERE name = 'ccc'")
   expect_equal(function_exists(c("aaa::one", "bbb::two", "ccc::three"), con), c(TRUE, TRUE, TRUE))
 })
+
+test_that("a request that names an author finds the functions whose help cites them", {
+  con <- local_kb()
+  packages <- rbind(package_row("two"), package_row("other"))
+  packages$depends <- list(character(), character())
+  functions <- rbind(
+    function_row("two::simulated", "Number of factors by simulated data", "", "|simulated|"),
+    function_row("other::count", "Number of factors", "", "|count|"),
+    function_row("other::horn", "Horn plot of eigenvalues", "", "|horn|"),
+    # Words count by how rare they are.
+    function_row("other::hist", "Draw a histogram", "", "|hist|"),
+    function_row("other::read", "Read answers from a file", "", "|read|"),
+    function_row("other::fit", "Fit a model", "", "|fit|"),
+    function_row("other::sim", "Simulate responses", "", "|sim|")
+  )
+  functions$cited <- c("Horn Revelle", "Kaiser", NA, NA, NA, "Rasch", NA)
+  kb_fill(con, packages, functions)
+  expect_equal(kb_search("Horn's method", con = con)$id, c("other::horn", "two::simulated"))
+  expect_equal(kb_search("Horn's number of factors", con = con)$id[1], "two::simulated")
+})

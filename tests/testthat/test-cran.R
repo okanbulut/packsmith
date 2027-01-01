@@ -15,6 +15,19 @@ test_that("a help page becomes one row per topic", {
   )
 })
 
+test_that("the authors that a help page cites are kept", {
+  expect_equal(page()$cited, c("Rasch Andersen Wright Panchapakesan", NA))
+
+  names_in <- function(references, details = NA) strsplit(cited_names(details, references), " ")[[1]]
+  expect_equal(names_in("Wright, B. D., & Stone, M. H. (1979). Best test design. Rasch Measurement, 82."),
+               c("Wright", "Stone"))
+  expect_equal(names_in("B.D. Wright and M. Stone (1979) Best test design. Mahwah, NJ: Erlbaum."), c("Wright", "Stone"))
+  expect_equal(names_in("van der Flier H, Mellenbergh GJ (1984)."), c("Flier", "Mellenbergh"))
+  expect_equal(names_in("Ma\u0159\u00edkov\u00e1, P., Maydeu-Olivares, A. (2020)."), c("Ma\u0159\u00edkov\u00e1", "Maydeu-Olivares"))
+  expect_equal(names_in(NA, "As in Kim, Cohen and Park's (1995) work, and (Lord, 1980)."), c("Kim", "Cohen", "Park", "Lord"))
+  expect_equal(cited_names("Nothing is cited here.", NA), NA_character_)
+})
+
 test_that("arguments keep their names and descriptions", {
   args <- jsonlite::fromJSON(page()$arguments[1])
   expect_equal(args$x, "a matrix of 0/1 responses")

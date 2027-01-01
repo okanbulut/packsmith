@@ -66,6 +66,36 @@ unseen <- list(
   "RMSEA and CFI of a structural equation model" = c("lavaan", "semTools"),
   "network model of questionnaire items" = c("bootnet", "qgraph", "psychonetrics", "EGAnet")
 )
+# Questions that name a method by its author, written on 1 January 2027 before packsmith read
+# which authors a help page cites. The first set was used to choose the weight of `cited`,
+# the second to confirm it.
+authors_a <- list(
+  "Horn's method for the number of factors" = c("psych::fa.parallel", "paran", "nFactors::parallel", "EFAtools::PARALLEL", "EFA.dimensions"),
+  "Lord's chi-square for DIF" = c("difR::difLord", "difR::LordChi2"),
+  "Yen's statistic for local dependence" = c("sirt::Q3", "TAM", "mirt::residuals", "measr::yens_q3", "tirt::ld_stats", "rasch::residual_correlations"),
+  "Livingston and Lewis classification accuracy" = c("betafunctions"),
+  "Stocking and Lord linking of item parameters" = c("equateIRT", "SNSequate::irt.link", "plink", "equateMultiple", "mirt"),
+  "Lawshe's ratio for expert ratings of items" = c("psychometric::CVratio"),
+  "Steiger's test for dependent correlations" = c("psych::r.test", "cocor"),
+  "Samejima's model for ordered answers" = c("ltm::grm", "mirt", "TAM")
+)
+authors_b <- list(
+  "Haebara method for linking two calibrations" = c("equateIRT", "SNSequate::irt.link", "sirt", "plink", "equateMultiple"),
+  "Velicer's test for the number of components" = c("psych::vss", "EFA.dimensions", "EFAtools", "nFactors"),
+  "Guttman's lower bounds to reliability" = c("psych::guttman", "Lambda4", "psych::splitHalf"),
+  "Raju's area between two item curves" = c("difR::difRaju", "difR::RajuZ"),
+  "Drasgow's index for aberrant response patterns" = c("PerFit::lz", "PerFit::lzpoly", "PerFit::lzstar", "sirt"),
+  "van der Flier's person fit index" = c("PerFit::U3+2C+20ZU3", "PerFit::U3poly"),
+  "Levine method for nonequivalent groups" = c("equate", "SNSequate"),
+  "Tucker method for nonequivalent groups" = c("equate", "SNSequate"),
+  "Jodoin and Gierl classification of DIF size" = c("difR"),
+  "Muraki's model for polytomous items" = c("ltm::gpcm", "mirt", "TAM"),
+  "Andrich's model for rating scales" = c("eRm::RSM", "psychotools::rsmodel", "mirt", "TAM"),
+  "Molenaar and Sijtsma reliability estimate" = c("mokken::check.reliability"),
+  "McDonald's coefficient for reliability" = c("psych::omega", "MBESS", "misty", "semTools", "coefficientalpha"),
+  "Revelle's beta" = c("psych::ICLUST", "psych::iclust", "psych::omega", "psych::splitHalf"),
+  "Lord and Wingersky recursion for summed scores" = c("sirt", "irtQ::lwrc", "mirt", "irtoys", "TAM", "equateIRT", "kequate")
+)
 rank_of <- function(query, good) {
   ids <- kb_search(query, n = 10, con = con)$id
   hit <- which(ids %in% good | split_ids(ids)$package %in% good)
@@ -77,7 +107,7 @@ summary_of <- function(r) {
           sum(!is.na(r)), length(r), sum(r == 1, na.rm = TRUE), mean(ifelse(is.na(r), 0, 1 / r)))
 }
 if (!exists("quiet_check")) {
-  for (set in c("gold", "unseen")) {
+  for (set in c("gold", "unseen", "authors_a", "authors_b")) {
     r <- ranks(get(set))
     print(data.frame(rank = r))
     cat(set, summary_of(r), "\n")

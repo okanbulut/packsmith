@@ -231,6 +231,31 @@ test_that("the helper sees only questions about checks", {
   expect_no_match(use(app, "check_question", build = 1)$text, "Here is the code")
 })
 
+test_that("the helper is told that its checks were handed in", {
+  # The build asks the next question only once it has an answer.
+  next_question <- ai_question("Here is the code.")
+  local_mocked_bindings(hand_in = function(box, number, answer) {
+    write_note(list(answer = answer), box_file(box, "answer", number))
+    write_note(next_question, box_file(box, "question", number + 1))
+  })
+  app <- fake_app(ai_question("Here is the code."))
+  expect_no_match(use(app, "check_question", build = 1)$text, "handed in")
+
+  app <- fake_app(ai_question(for_checker = TRUE))
+  got <- use(app, "answer", build = 1, question = 1, answer = list(code = "a"))$text
+  expect_match(got, "^The checks for this build are handed in")
+  expect_match(got, "say only \"The checks are handed in.\"", fixed = TRUE)
+  expect_no_match(got, "Here is the code")
+  expect_match(use(app, "check_question", build = 1)$text, "handed in")
+
+  # Another question about checks comes first.
+  next_question <- ai_question("Look again.", for_checker = TRUE)
+  app <- fake_app(ai_question(for_checker = TRUE))
+  got <- use(app, "answer", build = 1, question = 1, answer = list(code = "a"))$text
+  expect_match(got, "Look again.", fixed = TRUE)
+  expect_no_match(got, "handed in")
+})
+
 test_that("what the person decides is shown to them and never decided by the AI", {
   app <- fake_app(person_question("The plan\n\nBuild this?"))
   got <- use(app, "next_step", build = 1)$text

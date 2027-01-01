@@ -372,6 +372,28 @@ test_that("code that does without a planned function is accepted in the end", {
   )
 })
 
+test_that("a build looks for another function if the planned one does not give a result", {
+  local_home()
+  con <- kb_open()
+  packages <- package_row("stats")
+  packages$depends <- list(character())
+  kb_fill(con, packages, function_row("stats::sd", "Spread of scores", "", "|sd|"))
+  DBI::dbDisconnect(con)
+  plan <- two_results()
+  plan$checks <- list(replace_fields(plan$checks[[1]], list(results = list("mean", "spread"))))
+  first <- describe_checks()
+  first$checks <- list(replace_fields(first$checks[[1]], list(own = list("spread"))))
+  again <- list(checks = list(list(
+    fun = "describe", results = list("spread"), against = "stats::sd", description = "Equal.",
+    code = test_code("expect_equal(describe(c(1, 2, 7))$spread, stats::sd(c(1, 2, 7)))")
+  )))
+  said <- testthat::capture_messages(utils::capture.output(make_package(
+    "Mean and spread", ask = FALSE,
+    chat = fake_chat(list(look_reply("mean"), plan, describe_code(), first, again))
+  )))
+  expect_match(paste(said, collapse = ""), "spread: agrees with `?stats::sd\\(\\)")
+})
+
 test_that("the report says what confirmed each result", {
   local_home()
   build <- function(...) {

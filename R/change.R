@@ -272,7 +272,7 @@ change_package <- function(name, change, chat = NULL, ask = interactive()) {
   )
   if (length(plan$touched)) {
     cli::cli_inform(c(">" = "Writing checks for the numbers, without looking at the code"))
-    plan <- write_checks(plan, chat, work, only = plan$touched)
+    plan <- write_checks(plan, chat, work, only = plan$touched, con = con, ask = ask)
     write_known(plan, chat, work)
   }
   done <- finish_build(plan, chat, coder, work, approve, corrected)

@@ -255,7 +255,8 @@ read_package_help <- function(path, package) {
       callable = callable_names(vapply(rd[tags == "\\alias"], rd_text, ""), usage),
       title = section("\\title"), description = section("\\description"),
       usage = usage, arguments = arguments, value = section("\\value"),
-      examples = section("\\examples"), url = NA_character_
+      examples = section("\\examples"),
+      cited = cited_names(section("\\details"), section("\\references")), url = NA_character_
     )
   })
   out <- do.call(rbind, rows) %||% empty_functions()

@@ -1,6 +1,6 @@
 # How much each signal counts. Chosen with data-raw/search-check.R.
 search_weights <- list(
-  name = 4, title = 5, body = 1, method = 0.5, users = 0.1, calls = 0.4, demote = 0.5
+  name = 4, title = 5, body = 1, cited = 4, method = 0.5, users = 0.1, calls = 0.4, demote = 0.5
 )
 
 stop_words <- c(
@@ -43,8 +43,8 @@ without_mixups <- function(text, words, con, w) {
     if (length(own) == 0) next
     alone <- DBI::dbGetQuery(con, "
       SELECT id, name || ' ' || title || ' ' || body AS words,
-        -bm25(search, 0, ?, ?, ?) AS relevance FROM search WHERE search MATCH ?",
-      list(w$name, w$title, w$body, paste0('"', word, '"')))
+        -bm25(search, 0, ?, ?, ?, ?) AS relevance FROM search WHERE search MATCH ?",
+      list(w$name, w$title, w$body, w$cited, paste0('"', word, '"')))
     alone <- alone[!grepl(paste0("(?i)(?<![a-z])(", own, ")(?![a-z])"), alone$words, perl = TRUE), ]
     at <- match(text$id, alone$id)
     text$relevance <- text$relevance - ifelse(is.na(at), 0, alone$relevance[at])
@@ -70,8 +70,9 @@ no_matches <- function() {
 
 #' Search the knowledge base
 #'
-#' Finds functions by plain-language description. Works offline and needs no AI
-#' key once the knowledge base has been built with [kb_build()].
+#' Finds functions by plain-language description, or by the author of a method, such as
+#' "Horn's method for the number of factors". Works offline and needs no AI key once the
+#' knowledge base has been built with [kb_build()].
 #'
 #' @param query What you are looking for, in plain language.
 #' @param n The largest number of results to return.
@@ -107,11 +108,11 @@ kb_search <- function(query, n = 10, package = NULL, con = NULL) {
   }
   within <- as.character(jsonlite::toJSON(within))
   text <- DBI::dbGetQuery(con, "
-    SELECT id, -bm25(search, 0, ?, ?, ?) AS relevance FROM search
+    SELECT id, -bm25(search, 0, ?, ?, ?, ?) AS relevance FROM search
     WHERE search MATCH ? AND id IN (
       SELECT id FROM functions WHERE package IN (SELECT value FROM json_each(?)))
     ORDER BY relevance DESC LIMIT 500",
-    list(w$name, w$title, w$body, paste0('"', words, '"', collapse = " OR "), within)
+    list(w$name, w$title, w$body, w$cited, paste0('"', words, '"', collapse = " OR "), within)
   )
   text <- without_mixups(text, words, con, w)
   methods <- query_methods(query, con)

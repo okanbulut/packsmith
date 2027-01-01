@@ -53,7 +53,7 @@ read_needs <- function(text) {
 
 empty_functions <- function() {
   fields <- c("id", "package", "name", "callable", "title", "description",
-              "usage", "arguments", "value", "examples", "url")
+              "usage", "arguments", "value", "examples", "cited", "url")
   as.data.frame(stats::setNames(rep(list(character()), length(fields)), fields))
 }
 
@@ -66,6 +66,33 @@ callable_names <- function(aliases, usage) {
   }, logical(1))
   if (!any(used)) return("")
   paste0("|", paste(unique(aliases[used]), collapse = "|"), "|")
+}
+
+# Surnames of the authors that a help page cites. Many tests go by the name of their author,
+# which often stands only there. References are written as "Yen, W. M. (1984)", "Yen WM" or
+# "W. M. Yen", and the text has names in front of a year.
+cited_names <- function(details, references) {
+  found <- function(pattern, text) {
+    if (is.na(text)) return(character())
+    regmatches(text, gregexpr(pattern, text, perl = TRUE))[[1]]
+  }
+  name <- "\\p{Lu}[\\p{L}'\u2019-]*\\p{Ll}"
+  initials <- "(?:\\p{Lu}\\.?[ -]?){1,4}(?!\\p{L})"
+  several <- paste0(name, "(?:(?:,? (?:and|&) |, )", name, ")*")
+  out <- c(
+    found(paste0("(?<!\\p{L})", name, "(?!\\p{L})(?=,? ", initials, ")"), references),
+    found(paste0("(?:\\p{Lu}\\.[ -]?)\\K", name, "(?!\\p{L})"), references),
+    unlist(lapply(
+      found(paste0(several, "(?: et al\\.?)?,? \\(?(?:1[89]|20)\\d\\d"), details), found, pattern = name
+    ))
+  )
+  out <- unique(sub("['\u2019]s$", "", out))
+  # Publishers' towns and other words that look the same.
+  out <- setdiff(out, c(
+    "Mahwah", "Hillsdale", "Hoboken", "Princeton", "York", "Series", "Report", "Using",
+    "Fourth", "The", "In", month.name
+  ))
+  if (length(out)) paste(out, collapse = " ") else NA_character_
 }
 
 read_arguments <- function(nodes) {
@@ -123,6 +150,7 @@ read_help_page <- function(html, package) {
       arguments = read_arguments(nodes[body("Arguments")]),
       value = prose("Value"),
       examples = code("Examples"),
+      cited = cited_names(prose("Details"), prose("References")),
       url = sprintf(
         "https://cran.r-project.org/web/packages/%s/refman/%s.html#%s",
         package, package, name

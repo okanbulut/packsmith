@@ -24,8 +24,9 @@ page, and a relevance \code{score}. Printing it also names other methods that an
 same question.
 }
 \description{
-Finds functions by plain-language description. Works offline and needs no AI
-key once the knowledge base has been built with \code{\link[=kb_build]{kb_build()}}.
+Finds functions by plain-language description, or by the author of a method, such as
+"Horn's method for the number of factors". Works offline and needs no AI key once the
+knowledge base has been built with \code{\link[=kb_build]{kb_build()}}.
 }
 \examples{
 \dontrun{

@@ -122,7 +122,8 @@ no_results <- function() {
   data.frame(
     fun = character(), which = character(), passed = integer(), failed = integer(),
     skipped = integer(), message = character(), crash = character(),
-    disagreed = logical(), blind = logical(), chance = logical(), seen = character(), reused = character()
+    disagreed = logical(), stopped = logical(), blind = logical(), chance = logical(),
+    seen = character(), reused = character()
   )
 }
 
@@ -504,6 +505,10 @@ run_check_files <- function(path, name, lib, doubted = character()) {
     disagreed <- any(unlist(lapply(mine, function(test) {
       test$type == "expectation_failure" & !test$own
     })))
+    # The package itself stopped, while the check ran.
+    stopped <- any(unlist(lapply(mine, function(test) {
+      test$type == "expectation_error" & !test$own
+    })))
     which <- check_parts(file)$which
     fun <- functions_in(file)
     passed <- sum(type == "expectation_success")
@@ -531,8 +536,8 @@ run_check_files <- function(path, name, lib, doubted = character()) {
     data.frame(
       fun = fun, which = which, passed = passed, failed = failed, skipped = skipped,
       message = paste(messages, collapse = "\n"), crash = paste(crash, collapse = "\n"),
-      disagreed = disagreed, blind = blind, chance = chance, seen = watched$seen %||% "",
-      reused = watched$reused %||% ""
+      disagreed = disagreed, stopped = stopped, blind = blind, chance = chance,
+      seen = watched$seen %||% "", reused = watched$reused %||% ""
     )
   })
   do.call(rbind, rows)
@@ -655,7 +660,9 @@ is_agreement <- function(confirmed) startsWith(as.character(confirmed), "agrees 
 
 # The parts of a function that the plan says nothing can confirm.
 unconfirmed <- function(plan, fun) {
-  open <- Filter(function(check) check$fun == fun && check$kind == "none", plan$checks)
+  open <- Filter(function(check) {
+    check$fun == fun && check$kind == "none" && !isTRUE(check$added)
+  }, plan$checks)
   vapply(open, function(check) check$description, "")
 }
 
@@ -814,8 +821,12 @@ check_problems <- function(file, code, fun, against, needs_na, plan) {
 
 # Write the check files in a new conversation that sees the plan, never the code.
 # After a change, `only` the checks of some functions are written.
-# Returns the plan, in which a check that could not be written counts as `none`.
-write_checks <- function(plan, chat, path, only = names_of(plan$functions)) {
+# Returns the plan, in which a check that could not be written counts as `none`. With the
+# knowledge base in `con`, another function is tried for a result that the planned one does
+# not give. `ask` says whether somebody can allow the installation of its package.
+write_checks <- function(plan, chat, path, only = names_of(plan$functions), con = NULL,
+                         ask = FALSE) {
+  planned <- plan
   chat <- fresh_chat(chat, "checks")
   wanted <- which(vapply(plan$checks, function(check) {
     check$kind != "none" && check$fun %in% only
@@ -830,7 +841,7 @@ write_checks <- function(plan, chat, path, only = names_of(plan$functions)) {
       check$description
     )
   }, "")
-  ask <- with_definitions(prompt(
+  request <- with_definitions(prompt(
     "checks.md", plan = plan_as_text(plan),
     checks = if (length(wanted)) paste(numbered, collapse = "\n") else "(none)",
     functions = paste0(functions, "()", collapse = ", "),
@@ -857,7 +868,7 @@ write_checks <- function(plan, chat, path, only = names_of(plan$functions)) {
   own <- list()
   reason_for <- function(want) if (!want$missing) cannot[[as.character(want$number)]]
   files <- ask_until_usable(
-    chat, ask, checks_type(),
+    chat, request, checks_type(),
     read = function(reply) {
       cannot <<- list()
       own <<- list()
@@ -926,7 +937,153 @@ write_checks <- function(plan, chat, path, only = names_of(plan$functions)) {
       sprintf("test_check(\"%s\")", plan$name)),
     file.path(path, "tests", "testthat.R")
   )
+  if (!is.null(con)) plan <- compare_again(planned, plan, chat, path, only, con, ask)
   invisible(plan)
+}
+
+# ---- Another function to compare with ----------------------------------------
+
+# Results that the plan compares with an existing function, but the checks do not.
+lost_comparisons <- function(planned, plan, only) {
+  lost <- lapply(Filter(function(f) f$name %in% only, plan$functions), function(f) {
+    gone <- Filter(function(result) {
+      is_compared(planned, f$name, result) && !is_compared(plan, f$name, result)
+    }, result_names(f))
+    lapply(gone, function(result) list(fun = f$name, result = result))
+  })
+  unlist(lost, recursive = FALSE)
+}
+
+# Functions that may give such a result. One that is not installed is offered only if
+# somebody can allow it, and if it would not bring in many others or a separate program.
+next_functions <- function(planned, lost, con, ask, most = 4) {
+  f <- planned$functions[[match(lost$fun, names_of(planned$functions))]]
+  ids <- comes_close(planned, f, lost$result, con, most = 15)
+  package <- split_ids(ids)$package
+  cost <- kb_cost(unique(package), con)[match(package, unique(package)), ]
+  light <- cost$brings <= 10 & !nzchar(cost$programs)
+  utils::head(ids[is_installed(package) | (ask & light)], most)
+}
+
+compare_again_type <- function() {
+  ellmer::type_object(checks = ellmer::type_array(ellmer::type_object(
+    fun = ellmer::type_string("Name of the package's function."),
+    results = ellmer::type_array(ellmer::type_string("A result that this check confirms.")),
+    against = ellmer::type_string("The existing function to compare with, as package::function."),
+    description = ellmer::type_string("What is compared, and with which data."),
+    code = ellmer::type_string("testthat code, without code fences.")
+  )))
+}
+
+# A planned function may turn out not to give a result. Before that result rests on known
+# answers alone, the author of the checks looks at other functions. This only ever adds
+# checks: those that were written stay.
+compare_again <- function(planned, plan, chat, path, only, con, ask) {
+  lost <- lost_comparisons(planned, plan, only)
+  offered <- lapply(lost, next_functions, planned = planned, con = con, ask = ask)
+  lost <- lost[lengths(offered) > 0]
+  if (length(lost) == 0) return(plan)
+  cli::cli_inform(c(">" = "Looking for another function to compare with"))
+  ids <- unique(unlist(offered))
+  seen <- add_returns(list(help = read_help(ids, con)), ids[is_installed(split_ids(ids)$package)])
+  is_lost <- function(fun, result) {
+    any(vapply(lost, function(x) x$fun == fun && mentions(x$result, result), NA))
+  }
+  free_for <- function(fun) {
+    unlist(offered[lengths(offered) > 0][vapply(lost, function(x) x$fun == fun, NA)])
+  }
+  with_new <- function(new) {
+    new <- lapply(new, function(check) c(
+      check[c("fun", "against", "description")],
+      list(kind = "match", results = as.list(unlist(check$results)), added = TRUE)
+    ))
+    replace_checks(plan, c(plan$checks, new))
+  }
+  file_of <- function(new, i) check_file(new[[i]]$fun, length(plan$checks) + i)
+
+  new <- ask_until_usable(
+    chat,
+    prompt(
+      "compare-again.md",
+      results = paste0("- the ", vapply(lost, function(x) x$result, ""), " of ",
+                       vapply(lost, function(x) x$fun, ""), "()", collapse = "\n"),
+      functions = describe_functions(ids, con), help = help_as_text(seen)
+    ),
+    compare_again_type(),
+    read = function(reply) lapply(reply$checks, function(check) {
+      check$code <- strip_fences(check$code)
+      check
+    }),
+    problems_in = function(new) unlist(lapply(seq_along(new), function(i) {
+      check <- new[[i]]
+      wrong <- Filter(function(result) !is_lost(check$fun, result), unlist(check$results))
+      if (length(wrong) || length(check$results) == 0) {
+        return(sprintf("Confirm only the results listed above, by the same names, not '%s' of %s().",
+                       toString(wrong), check$fun))
+      }
+      if (!check$against %in% free_for(check$fun)) {
+        return(sprintf("Compare %s() only with the functions listed above, not with %s.", check$fun, check$against))
+      }
+      check_problems(file_of(new, i), check$code, check$fun, check$against, FALSE, with_new(new))
+    })),
+    failure = "", partly = function() list()
+  )
+  new <- allowed_checks(new, ask)
+  if (length(new) == 0) return(plan)
+
+  for (i in seq_along(new)) {
+    writeLines(new[[i]]$code, file.path(path, "tests", "testthat", file_of(new, i)), useBytes = TRUE)
+    results <- unlist(new[[i]]$results)
+    cli::cli_inform(c(v = "{.fn {new[[i]]$against}} gives the {results} of {.fn {new[[i]]$fun}}, so the two are compared."))
+  }
+  plan <- with_new(new)
+  added <- planned_comparisons(list(checks = new))
+  plan$help[added] <- seen$help[added]
+  write_description(path, plan, imports_of(read_code(path)))
+  plan
+}
+
+# An added check counts like any other if it compared something. If it stopped with an
+# error of its own, if chance decides it or if it would miss wrong numbers, it says nothing
+# for or against the code, and the function is judged as if it had never been added.
+drop_idle <- function(plan, results, path) {
+  tests <- results$results
+  added <- which(vapply(plan$checks, function(check) isTRUE(check$added), NA))
+  idle <- tests$which %in% added &
+    (tests$chance | tests$blind | (nzchar(tests$crash) & !tests$disagreed & !tests$stopped))
+  if (!any(idle)) return(list(plan = plan, results = results))
+  for (i in as.integer(tests$which[idle])) {
+    cli::cli_inform(c(i = "The comparison with {.fn {plan$checks[[i]]$against}} did not work, so known answers stay."))
+    plan$checks[[i]]$kind <- "none"
+    plan$checks[[i]]$against <- NULL
+  }
+  files <- check_file(tests$fun[idle], tests$which[idle])
+  unlink(file.path(path, "tests", "testthat", files))
+  write_description(path, plan, imports_of(read_code(path)))
+  results$results <- tests[!idle, ]
+  results$revised <- results$revised[!results$revised$file %in% files, ]
+  list(plan = plan, results = results)
+}
+
+replace_checks <- function(plan, checks) {
+  plan$checks <- checks
+  plan
+}
+
+# New checks that can run: those whose package is there, or may be installed.
+allowed_checks <- function(new, ask) {
+  package <- function(check) split_ids(check$against)$package
+  missing <- unique(unlist(lapply(new, package)))
+  missing <- missing[!is_installed(missing)]
+  if (length(missing) && ask) {
+    about <- Filter(function(check) package(check) %in% missing, new)
+    results <- unique(unlist(lapply(about, function(check) check$results)))
+    may <- may_install(missing, paste0(
+      "To compare the ", in_words(results), " with an existing function, packsmith needs "
+    ))
+    if (may) install_from_cran(missing)
+  }
+  Filter(function(check) is_installed(package(check)) && is_offered(check$against), new)
 }
 
 # ---- Repairing ---------------------------------------------------------------

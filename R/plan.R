@@ -441,6 +441,17 @@ new_plan <- function(plan, description) {
 # steps do not need the knowledge base.
 add_reference <- function(plan, con) {
   ids <- unique(c(planned_uses(plan), planned_comparisons(plan)))
+  plan$help <- read_help(ids, con)
+  plan$packages <- DBI::dbGetQuery(
+    con, "SELECT name, license FROM packages WHERE name = ?",
+    list(unique(split_ids(ids)$package))
+  )
+  new <- plan$packages$name[!is_installed(plan$packages$name)]
+  plan$install <- if (length(new)) data.frame(name = new, kb_cost(new, con))
+  plan
+}
+
+read_help <- function(ids, con) {
   help <- lapply(ids, function(id) {
     topic <- kb_topics(id, con)
     if (length(topic) == 0) return(NULL)
@@ -453,14 +464,7 @@ add_reference <- function(plan, con) {
     paste0(names(parts), ": ", parts, collapse = "\n")
   })
   names(help) <- ids
-  plan$help <- help[lengths(help) > 0]
-  plan$packages <- DBI::dbGetQuery(
-    con, "SELECT name, license FROM packages WHERE name = ?",
-    list(unique(split_ids(ids)$package))
-  )
-  new <- plan$packages$name[!is_installed(plan$packages$name)]
-  plan$install <- if (length(new)) data.frame(name = new, kb_cost(new, con))
-  plan
+  help[lengths(help) > 0]
 }
 
 #' @export
@@ -508,7 +512,7 @@ print.packsmith_plan <- function(x, ...) {
   cat("Missing data:\n")
   for (f in x$functions) say(f$name, "(): ", f$missing)
   cat("Checked by:\n")
-  for (check in x$checks) {
+  for (check in Filter(function(check) check$kind != "none" || !isTRUE(check$added), x$checks)) {
     how <- switch(check$kind,
       match = paste0("compared with ", check$against, "(). "),
       recover = "known answers. ",

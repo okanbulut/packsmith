@@ -73,8 +73,7 @@ observe_return <- function(id) {
 }
 
 # Adds what was seen to the help that the AI reads.
-add_returns <- function(plan) {
-  ids <- unique(c(planned_uses(plan), planned_comparisons(plan)))
+add_returns <- function(plan, ids = unique(c(planned_uses(plan), planned_comparisons(plan)))) {
   for (id in ids[!split_ids(ids)$package %in% base_packages()]) {
     seen <- observe_return(id)
     if (!is.null(seen)) {

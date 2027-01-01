@@ -186,10 +186,26 @@ describe_check <- function(app, number, part = 1) {
   if (now$state == "asking" && now$for_checker) {
     return(ask_in_app(now, number, part, "check_question"))
   }
+  # Without saying so, a helper reports that there was nothing to do, and the main AI
+  # thinks that the checks are missing.
+  if (checks_handed_in(app, number)) {
+    return(paste(
+      "The checks for this build are handed in, and there is no other question about them. If",
+      "you were started as a helper, your work is done: say only \"The checks are handed in.\"",
+      "Otherwise call `next_step`."
+    ))
+  }
   paste(
-    "There is no question about checks at the moment. If you were started as a helper, your",
-    "work is done: say only that. Otherwise call `next_step`."
+    "There is no question about checks yet. If you were started as a helper, say only that.",
+    "Otherwise call `next_step`."
   )
+}
+
+checks_handed_in <- function(app, number) {
+  box <- find_build(app, number)$box
+  any(vapply(seq_len(questions_asked(box)), function(i) {
+    question_in(box, i)$for_checker && is_answered(box, i)
+  }, NA))
 }
 
 open_question <- function(app, build, question) {

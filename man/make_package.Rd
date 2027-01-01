@@ -42,7 +42,8 @@ The report also says what confirmed each main result of a function, such as an
 estimate and its confidence interval: an existing function, or only the AI's own
 calculation or simulation. packsmith asks the AI to compare every main result with an
 existing function, or to say in the plan which one comes closest and why it cannot be
-used.
+used. If a planned function turns out not to give a result, packsmith offers others. It
+asks you before it installs a package only for this.
 
 Every check in the plan must pass for \code{matched} or \code{recovered}. The checks are
 written by a separate AI conversation that never sees the code. If one

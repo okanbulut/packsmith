@@ -73,7 +73,8 @@ alpha_boot(): matched, but not in every result
 
 packsmith asks the AI to compare every main result with an existing function, or to say
 which one comes closest and why it cannot be used. You see this in the plan, before you say
-yes. The AI itself names the main results and says which check covers them, so look whether
+yes. If a function turns out not to give a result after all, packsmith offers the AI up to
+four others before that result rests on the AI's own calculation alone. The AI itself names the main results and says which check covers them, so look whether
 one is missing.
 
 Every check that could be written must pass for `matched` or `recovered`. If one could

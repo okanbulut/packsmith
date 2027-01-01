@@ -46,7 +46,8 @@ install_from_cran <- function(packages) {
 #' estimate and its confidence interval: an existing function, or only the AI's own
 #' calculation or simulation. packsmith asks the AI to compare every main result with an
 #' existing function, or to say in the plan which one comes closest and why it cannot be
-#' used.
+#' used. If a planned function turns out not to give a result, packsmith offers others. It
+#' asks you before it installs a package only for this.
 #'
 #' Every check in the plan must pass for `matched` or `recovered`. The checks are
 #' written by a separate AI conversation that never sees the code. If one
@@ -126,7 +127,7 @@ build_package <- function(description, chat, ask) {
   }
   plan <- without_unused(plan, read_code(path))
   cli::cli_inform(c(">" = "Writing checks for the numbers, without looking at the code"))
-  plan <- write_checks(plan, chat, path)
+  plan <- write_checks(plan, chat, path, con = con, ask = ask)
   write_known(plan, chat, path)
   done <- finish_build(plan, chat, coder, path, approver(ask))
   list(plan = plan, done = done, started = started, path = path)
@@ -186,10 +187,14 @@ finish_build <- function(plan, chat, coder, path, approve, corrected = no_revisi
     cli::cli_inform(c(">" = "Reworking a check that failed"))
     results <- recheck(path, plan, results, chat, approve)
   }
-  if (nzchar(problems_as_text(results))) {
+  left <- drop_idle(plan, results, path)
+  if (nzchar(problems_as_text(left$results))) {
     cli::cli_inform(c(">" = "Repairing the code"))
-    results <- repair_package(path, plan, results, coder, approve = approve, checker = chat)
+    left$results <- repair_package(path, left$plan, left$results, coder, approve = approve, checker = chat)
+    left <- drop_idle(left$plan, left$results, path)
   }
+  plan <- left$plan
+  results <- left$results
   # A check that would not notice wrong numbers does not count.
   blind <- results$results$which[results$results$blind]
   for (number in blind[!is_known(blind)]) {
@@ -279,19 +284,19 @@ plan_around <- function(plan, reason, chat, con, ask) {
   plan
 }
 
+may_install <- function(packages, why) {
+  others <- max(comes_with(packages))
+  question <- paste0(
+    why, paste(packages, collapse = ", "),
+    if (others > 0) paste0(" and about ", others, " others that they need"),
+    ". Install from CRAN?"
+  )
+  choose(question, c("yes", "no"), consent = TRUE) == "yes"
+}
+
 get_missing <- function(packages, ask) {
   if (length(packages) == 0) return(invisible())
-  if (ask) {
-    others <- max(comes_with(packages))
-    question <- paste0(
-      "The plan needs ", paste(packages, collapse = ", "),
-      if (others > 0) paste0(" and about ", others, " others that they need"),
-      ". Install from CRAN?"
-    )
-    if (choose(question, c("yes", "no"), consent = TRUE) == "yes") {
-      return(install_from_cran(packages))
-    }
-  }
+  if (ask && may_install(packages, "The plan needs ")) return(install_from_cran(packages))
   cli::cli_abort(c(
     "The plan needs {.pkg {packages}}, which {?is/are} not installed.",
     i = "Install them with {.code install.packages()} and try again."

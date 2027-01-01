@@ -973,3 +973,185 @@ test_that("the author of the checks says which results the other function does n
   expect_equal(what_confirms(plan, "describe", list(ran = TRUE, results = tests)),
                c(mean = "agrees with base::mean()", spread = own_work))
 })
+
+# ---- Another function if the first does not give a result ---------------------
+
+# The plan compares both results of describe() with base::mean(), and the author of the
+# checks finds that it does not give the spread.
+lost_spread <- function(...) {
+  plan <- two_results()
+  plan$checks <- list(replace_fields(plan$checks[[1]], list(results = list("mean", "spread"))))
+  first <- describe_checks()
+  first$checks <- list(replace_fields(first$checks[[1]], list(own = list("spread"))))
+  list(plan = structure(plan, class = "packsmith_plan"), replies = list(first, ...))
+}
+
+spread_check <- function(against = "stats::sd", result = "spread") list(checks = list(list(
+  fun = "describe", results = list(result), against = against,
+  description = "The spread is compared with the standard deviation.",
+  code = test_code(sprintf("expect_equal(describe(c(1, 2, 7))$spread, %s(c(1, 2, 7)))", against))
+)))
+
+local_spread_kb <- function(..., env = parent.frame()) {
+  con <- local_kb(env)
+  functions <- rbind(
+    function_row("base::mean", "Mean and spread of scores", "", "|mean|"),
+    function_row("stats::sd", "Spread of scores", "", "|sd|"),
+    function_row("utils::head", "First rows of a table", "", "|head|"), ...
+  )
+  packages <- do.call(rbind, lapply(unique(functions$package), package_row))
+  packages$depends <- rep(list(character()), nrow(packages))
+  kb_fill(con, packages, functions)
+  con
+}
+
+describe_package <- function(env = parent.frame()) {
+  local_toy_package(sub("(?s).*function\\(x\\)", "describe <- function(x)", describe_code()$functions[[1]]$code, perl = TRUE), env = env)
+}
+
+test_that("another existing function is tried if the planned one does not give a result", {
+  toy <- describe_package()
+  lost <- lost_spread(spread_check())
+  chat <- fake_chat(lost$replies)
+  said <- testthat::capture_messages(
+    plan <- write_checks(lost$plan, chat, toy$path, con = local_spread_kb())
+  )
+  expect_match(paste(said, collapse = ""), "`stats::sd()` gives the spread of `describe()`", fixed = TRUE)
+  again <- chat$log$prompts[2]
+  expect_match(again, "the spread of describe()", fixed = TRUE)
+  expect_match(again, "stats::sd", fixed = TRUE)
+  expect_no_match(again, "- base::mean", fixed = TRUE)
+  expect_no_match(again, "the mean of describe()", fixed = TRUE)
+  # The same author, who has not seen the code.
+  expect_equal(unique(chat$log$conversation), chat$log$conversation[1])
+
+  expect_length(plan$checks, 2)
+  expect_equal(plan$checks[[2]]$against, "stats::sd")
+  expect_true(file.exists(file.path(toy$path, "tests", "testthat", "test-describe-2.R")))
+  results <- run_checks(toy$path, full = FALSE)
+  expect_equal(what_confirms(plan, "describe", results),
+               c(mean = "agrees with base::mean()", spread = "agrees with stats::sd()"))
+  expect_equal(label_evidence(plan, results), c(describe = "matched"))
+})
+
+test_that("known answers stay if no other function gives the result", {
+  toy <- describe_package()
+  write <- function(..., con = local_spread_kb()) {
+    lost <- lost_spread(...)
+    chat <- fake_chat(lost$replies)
+    plan <- suppressMessages(write_checks(lost$plan, chat, toy$path, con = con))
+    list(plan = plan, asked = length(chat$log$prompts))
+  }
+  got <- write(list(checks = list()))
+  expect_length(got$plan$checks, 1)
+  expect_equal(got$asked, 2)
+  # Nothing else to compare with, so there is no question.
+  con <- local_kb()
+  kb_fill(con, replace_fields(package_row("utils"), list(depends = list(character()))),
+          function_row("utils::head", "First rows of a table", "", "|head|"))
+  expect_equal(write(con = con)$asked, 1)
+  # Only a listed function and a result that needs it. Three unusable answers cost nothing.
+  for (wrong in list(spread_check("base::mean"), spread_check("stats::mad"), spread_check(result = "mean"))) {
+    got <- write(wrong, wrong, wrong)
+    expect_length(got$plan$checks, 1)
+    expect_equal(got$asked, 4)
+  }
+  expect_equal(list.files(file.path(toy$path, "tests", "testthat")),
+               c("test-describe-1.R", "test-describe-missing.R"))
+})
+
+test_that("a function of a package that is not there is used only with permission", {
+  toy <- describe_package()
+  row <- function_row("notInstalledAnywhere::spread", "Spread of scores, the spread", "", "|spread|")
+  lost <- lost_spread(spread_check("notInstalledAnywhere::spread"))
+  chat <- fake_chat(c(lost$replies, list(list(checks = list()))))
+  suppressMessages(write_checks(lost$plan, chat, toy$path, con = local_spread_kb(row)))
+  expect_no_match(chat$log$prompts[2], "notInstalledAnywhere", fixed = TRUE)
+
+  installed <- character()
+  local_mocked_bindings(
+    install_from_cran = function(packages) installed <<- packages,
+    comes_with = function(packages, ...) 2L
+  )
+  write <- function(answer) {
+    asked <- local_answers(answer)
+    plan <- suppressMessages(write_checks(
+      lost$plan, fake_chat(lost$replies), toy$path, con = local_spread_kb(row), ask = TRUE
+    ))
+    expect_match(asked$questions, "notInstalledAnywhere and about 2 others", fixed = TRUE)
+    plan
+  }
+  expect_length(write("no")$checks, 1)
+  expect_equal(installed, character())
+  # It could not be installed after all.
+  expect_length(write("yes")$checks, 1)
+  expect_equal(installed, "notInstalledAnywhere")
+})
+
+test_that("a package that only the new check needs is named in the description", {
+  toy <- describe_package()
+  row <- function_row("jsonlite::toJSON", "The spread of scores as text", "", "|toJSON|")
+  lost <- lost_spread(spread_check("jsonlite::toJSON"))
+  plan <- suppressMessages(
+    write_checks(lost$plan, fake_chat(lost$replies), toy$path, con = local_spread_kb(row))
+  )
+  expect_match(read.dcf(file.path(toy$path, "DESCRIPTION"), "Suggests"), "jsonlite")
+  expect_match(help_as_text(plan, planned_comparisons(plan)), "The spread of scores as text")
+})
+
+test_that("an added comparison counts only if it compared something", {
+  build <- function(code, con = local_spread_kb()) {
+    toy <- describe_package()
+    again <- spread_check()
+    again$checks[[1]]$code <- test_code(code)
+    lost <- lost_spread(again)
+    nothing <- rep(list(list(files = list())), 3)
+    utils::capture.output(done <- suppressMessages({
+      plan <- write_checks(lost$plan, fake_chat(lost$replies), toy$path, con = con)
+      # Nobody mends the check, and the code is not repaired either.
+      finish_build(plan, fake_chat(nothing), fake_chat(rep(list(describe_code()), 3)), toy$path, refuse_risky)
+    }))
+    list(evidence = done$evidence[["describe"]], spread = done$confirmed$describe$spread,
+         remark = unlist(done$remarks), plan = saved_plan(toy$path),
+         there = file.exists(file.path(toy$path, "tests", "testthat", "test-describe-2.R")))
+  }
+  local_mocked_bindings(run_package_check = function(path) list(errors = character(), warnings = character()))
+  same <- "expect_equal(describe(c(1, 2, 7))$spread, %s)"
+  good <- build(sprintf(same, "stats::sd(c(1, 2, 7))"))
+  expect_equal(good$evidence, "matched")
+  expect_equal(good$spread, "agrees with stats::sd()")
+
+  # It stops with an error of its own, or chance decides it: known answers stay, as if
+  # it had never been added.
+  without <- build("", con = NULL)
+  for (code in c(
+    sprintf(same, "stats::sd(c(1, 2, 7), 1, 2, 3)"),
+    "set.seed(3); x <- rnorm(100); y <- rnorm(100)
+     expect_lt(abs(describe(x)$spread - stats::sd(y)), 0.1)"
+  )) {
+    gone <- build(code)
+    expect_equal(gone[c("evidence", "spread", "remark")], without[c("evidence", "spread", "remark")])
+    expect_equal(gone$evidence, "matched")
+    expect_equal(gone$spread, own_work)
+    expect_false(gone$there)
+    expect_no_match(paste(utils::capture.output(print(gone$plan)), collapse = " "), "nothing can confirm")
+  }
+  # A different number counts against the package, like any other check.
+  wrong <- build(sprintf(same, "stats::sd(c(1, 2, 8))"))
+  expect_equal(wrong$evidence, "failed")
+  expect_true(wrong$there)
+})
+
+test_that("an added comparison stays if the package itself stopped in it", {
+  toy <- local_toy_package("average <- function(x) if (any(x > 5)) stop('No.') else sum(x) / length(x)", list(
+    "test-average-1.R" = c(
+      "test_that('own error', expect_equal(average(1:3), base::mean(1:3, nonsense = stop('Wrong.'), trim = 'a')))",
+      "test_that('large scores', expect_equal(average(1:9), base::mean(1:9)))"
+    )
+  ))
+  toy$plan$checks[[1]]$added <- TRUE
+  results <- run_checks(toy$path, full = FALSE)
+  expect_true(nzchar(results$results$crash))
+  expect_false(results$results$disagreed)
+  expect_identical(drop_idle(toy$plan, results, toy$path), list(plan = toy$plan, results = results))
+})

@@ -60,16 +60,21 @@ kb_add_functions <- function(con, functions, methods = read_methods()) {
     tag_methods(functions, methods)
   ))
 
+  kb_add(con, "search", search_entries(functions))
+  invisible(con)
+}
+
+search_entries <- function(functions) {
   blank <- function(x) ifelse(is.na(x), "", x)
-  kb_add(con, "search", data.frame(
+  data.frame(
     id = functions$id,
     name = searchable_name(paste(functions$package, functions$name, functions$callable)),
     title = blank(functions$title),
     body = paste(
       blank(functions$description), blank(functions$value), blank(functions$arguments)
-    )
-  ))
-  invisible(con)
+    ),
+    cited = blank(functions$cited %||% NA)
+  )
 }
 
 #' Build the psychometric knowledge base
